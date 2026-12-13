@@ -10,6 +10,7 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
+  import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
   import { getAlbumAssetActions } from '#lib/services/album.service.ts';
   import { getGlobalActions } from '#lib/services/app.service.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
@@ -26,8 +27,8 @@
     type PersonResponseDto,
     type StackResponseDto,
   } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider, Tooltip, type ActionItem } from '@immich/ui';
-  import { mdiArrowLeft, mdiArrowRight, mdiDotsVertical, mdiVideoOutline } from '@mdi/js';
+  import { ActionButton, CommandPaletteDefaultProvider, Icon, Tooltip, type ActionItem } from '@immich/ui';
+  import { mdiAccountMultiple, mdiArrowLeft, mdiArrowRight, mdiDotsVertical, mdiVideoOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -57,6 +58,12 @@
   }: Props = $props();
 
   const isOwner = $derived(authManager.authenticated && asset.ownerId === authManager.user.id);
+  const canEdit = $derived(isOwner || (authManager.authenticated && !!asset.isShared));
+  const sharedLibraryLabel = $derived(
+    isOwner || !sharedLibraryManager.partner
+      ? $t('in_shared_library')
+      : $t('shared_by_user', { values: { user: sharedLibraryManager.partner.name } }),
+  );
   const isLocked = $derived(asset.visibility === AssetVisibility.Locked);
 
   const { Cast } = $derived(getGlobalActions($t));
@@ -104,6 +111,15 @@
         {/snippet}
       </Tooltip>
     {/if}
+    {#if asset.isShared && !sharedLink}
+      <Tooltip text={sharedLibraryLabel}>
+        {#snippet child({ props })}
+          <div {...props} class="flex place-items-center px-2" data-testid="shared-library-badge">
+            <Icon icon={mdiAccountMultiple} size="24" aria-label={sharedLibraryLabel} />
+          </div>
+        {/snippet}
+      </Tooltip>
+    {/if}
     <ActionButton action={Cast} />
     <ActionButton action={Actions.Share} />
     <ActionButton action={Actions.Offline} />
@@ -118,7 +134,7 @@
     <ActionButton action={Actions.Unfavorite} />
     <ActionButton action={Actions.Edit} />
 
-    {#if isOwner}
+    {#if isOwner || (canEdit && !asset.isTrashed)}
       <DeleteAction {asset} {onAction} {preAction} {onUndoDelete} />
     {/if}
 
@@ -135,6 +151,8 @@
 
         <ActionMenuItem action={Actions.AddToAlbum} />
         <ActionMenuItem action={Actions.RemoveFromAlbum} />
+        <ActionMenuItem action={Actions.MoveToSharedLibrary} />
+        <ActionMenuItem action={Actions.MoveToPersonalLibrary} />
 
         <ActionMenuItem action={StackActions.AddUploads} />
         <ActionMenuItem action={StackActions.Unstack} />
@@ -153,7 +171,7 @@
 
         <ActionMenuItem action={Actions.SetProfilePicture} />
 
-        {#if isOwner && !isLocked}
+        {#if canEdit && !isLocked}
           <ArchiveAction {asset} {onAction} {preAction} />
         {/if}
         <ActionMenuItem action={Actions.ViewInTimeline} />

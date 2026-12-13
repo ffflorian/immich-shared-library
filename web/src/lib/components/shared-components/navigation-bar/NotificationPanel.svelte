@@ -52,6 +52,19 @@
         break;
       }
 
+      case NotificationType.Custom: {
+        if (typeof notification.data !== 'string') {
+          return;
+        }
+
+        const data = JSON.parse(notification.data);
+        if (typeof data?.link === 'string' && data.link.startsWith('/') && !data.link.startsWith('//')) {
+          await goto(data.link);
+        }
+
+        break;
+      }
+
       default: {
         break;
       }

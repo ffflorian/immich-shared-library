@@ -1,3 +1,4 @@
+import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { emptyTrash, restoreTrash } from '@immich/sdk';
@@ -26,7 +27,10 @@ export const getTrashActions = ($t: MessageFormatter, assetCount: number) => {
 const handleEmptyTrash = async () => {
   const $t = await getFormatter();
 
-  const confirmed = await modalManager.showDialog({ prompt: $t('empty_trash_confirmation') });
+  const sharedLibraryNotice = sharedLibraryManager.partner
+    ? `\n\n${$t('shared_library_empty_trash_notice', { values: { user: sharedLibraryManager.partner.name } })}`
+    : '';
+  const confirmed = await modalManager.showDialog({ prompt: $t('empty_trash_confirmation') + sharedLibraryNotice });
   if (!confirmed) {
     return;
   }

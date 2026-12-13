@@ -400,7 +400,7 @@
         <SelectAllAssets {timelineManager} assetInteraction={assetMultiSelectManager} />
 
         <ActionButton action={Actions.AddToAlbum} />
-        {#if assetMultiSelectManager.isAllUserOwned}
+        {#if assetMultiSelectManager.isAllEditable}
           <FavoriteAction
             removeFavorite={assetMultiSelectManager.isAllFavorite}
             onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
@@ -408,14 +408,18 @@
         {/if}
         <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} offset={{ x: 175, y: 25 }}>
           <DownloadAction menuItem filename={album.albumName} />
-          {#if assetMultiSelectManager.isAllUserOwned}
+          {#if assetMultiSelectManager.isAllEditable}
             <ChangeDate menuItem />
             <ChangeDescription menuItem />
             <ChangeLocation menuItem />
             <ActionMenuItem action={Actions.Archive} />
             <ActionMenuItem action={Actions.Unarchive} />
+          {/if}
+          {#if assetMultiSelectManager.isAllUserOwned}
             <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
           {/if}
+          <ActionMenuItem action={Actions.MoveToSharedLibrary} />
+          <ActionMenuItem action={Actions.MoveToPersonalLibrary} />
           {#if assetMultiSelectManager.assets.length === 1}
             <MenuOption
               text={$t('set_as_album_cover')}
@@ -426,7 +430,7 @@
 
           <ActionMenuItem action={Actions.Tag} />
           <ActionMenuItem action={Actions.RemoveFromAlbum} />
-          {#if assetMultiSelectManager.isAllUserOwned}
+          {#if assetMultiSelectManager.isAllEditable}
             <DeleteAssets menuItem onAssetDelete={handleRemoveAssets} onUndoDelete={handleUndoRemoveAssets} />
           {/if}
         </ButtonContextMenu>

@@ -187,6 +187,8 @@ immich-server:
 
 ## Step 2: web
 
+**Status:** done. Type check, Svelte check, lint and all web unit tests pass, including new tests for the permission rules, the library switcher and the admin section.
+
 1. **Admin page:** "Shared Library" section under `web/src/routes/admin/system-settings/`.
    - It has its own endpoint and is not part of the system config.
    - Picking or removing users asks for confirmation and says how many photos and album entries are affected.
@@ -212,15 +214,17 @@ immich-server:
 
 ## Step 3: tests and docs
 
+**Status:** done.
+
 - **Unit specs:** access rules, `deleteAll` (force on someone else's photo), restore, share/unshare (live photo, stack, locked), album cleanup, notification, membership changes, the reserved metadata key.
 - **Medium tests** (`server/test/medium`) for the scope condition: timeline, search, map, trash.
-- **End-to-end test** (`e2e/`):
-  1. Admin sets up the library.
-  2. A shares a photo.
-  3. B sees it, likes it, finds it by person and by text, and adds it to an album.
-  4. B trashes it: A gets a notification, and B's permanent delete is refused.
-  5. A restores it, then unshares it: it disappears from B's album.
-  6. The admin turns the library off.
+- **End-to-end flow, as a medium test** (`server/test/medium/specs/services/shared-library.service.spec.ts`) against a real Postgres instead of a separate `e2e/` test. The fork's CI doesn't run upstream's e2e suite. It covers:
+  1. The admin sets up the library.
+  2. A shares a photo; B sees it (A's other photos stay hidden), likes it, finds it in search and can add it to an album.
+  3. B's permanent delete is refused; B trashes it, A gets a notification and sees it in the trash; B's "empty trash" leaves it; B restores it.
+  4. A unshares it, and it disappears from B's album.
+  5. The admin turns the library off and on again; choosing a different pair clears the shared photos.
+- **Manual check after deploying:** the steps above in the browser, with two accounts.
 - **`FORK.md`** with the feature list, the branch and release process, and the rollback steps.
 
 ## Switching back to upstream

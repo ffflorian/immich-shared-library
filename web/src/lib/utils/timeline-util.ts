@@ -157,6 +157,7 @@ export const toTimelineAsset = (unknownAsset: AssetResponseDto | TimelineAsset):
     createdAt,
     fileCreatedAt,
     isFavorite: assetResponse.isFavorite,
+    isShared: assetResponse.isShared ?? false,
     visibility: assetResponse.visibility,
     isTrashed: assetResponse.isTrashed,
     isVideo: assetResponse.type === AssetTypeEnum.Video,

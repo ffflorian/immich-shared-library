@@ -124,7 +124,7 @@
       <SelectAllAssets {timelineManager} assetInteraction={assetMultiSelectManager} />
       <ActionButton action={Actions.AddToAlbum} />
 
-      {#if assetMultiSelectManager.isAllUserOwned}
+      {#if assetMultiSelectManager.isAllEditable}
         <FavoriteAction
           removeFavorite={assetMultiSelectManager.isAllFavorite}
           onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
@@ -132,8 +132,12 @@
 
         <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
           <DownloadAction menuItem />
-          <ActionMenuItem action={StackActions.Stack} />
-          <ActionMenuItem action={StackActions.Unstack} />
+          <ActionMenuItem action={Actions.MoveToSharedLibrary} />
+          <ActionMenuItem action={Actions.MoveToPersonalLibrary} />
+          {#if assetMultiSelectManager.isAllUserOwned}
+            <ActionMenuItem action={StackActions.Stack} />
+            <ActionMenuItem action={StackActions.Unstack} />
+          {/if}
           {#if isLinkActionAvailable}
             <LinkLivePhotoAction
               menuItem
@@ -153,11 +157,13 @@
             onAssetDelete={(assetIds) => timelineManager.removeAssets(assetIds)}
             onUndoDelete={(assets) => timelineManager.upsertAssets(assets)}
           />
-          <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
-          <hr />
-          <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
-          <ActionMenuItem action={Actions.RefreshMetadataJob} />
-          <ActionMenuItem action={Actions.TranscodeVideoJob} />
+          {#if assetMultiSelectManager.isAllUserOwned}
+            <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
+            <hr />
+            <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
+            <ActionMenuItem action={Actions.RefreshMetadataJob} />
+            <ActionMenuItem action={Actions.TranscodeVideoJob} />
+          {/if}
         </ButtonContextMenu>
       {:else}
         <DownloadAction />

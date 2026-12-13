@@ -1,4 +1,5 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
 import { Route } from '#lib/route.ts';
 import { redirect } from '@sveltejs/kit';
 import { DateTime } from 'luxon';
@@ -23,6 +24,8 @@ export const authenticate = async (url: URL, options?: AuthOptions) => {
   if (adminRoute && !authManager.user.isAdmin) {
     redirect(307, Route.photos());
   }
+
+  await sharedLibraryManager.load();
 };
 
 export const getAccountAge = (): number => {

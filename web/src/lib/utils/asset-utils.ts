@@ -2,6 +2,7 @@ import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-m
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { downloadManager } from '#lib/managers/download-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
 import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { locale } from '#lib/stores/preferences.store.ts';
@@ -228,14 +229,42 @@ export function isWebCompatibleImage(asset: AssetResponseDto): boolean {
 }
 
 export const getOwnedAssetsWithWarning = (assets: TimelineAsset[], user: UserResponseDto | null): string[] => {
-  const ids = [...assets].filter((a) => user && a.ownerId === user.id).map((a) => a.id);
+  const isEditable = (asset: TimelineAsset) => !!user && sharedLibraryManager.canEditAsset(asset);
+  const ids = [...assets].filter((asset) => isEditable(asset)).map((asset) => asset.id);
 
-  const numberOfIssues = [...assets].filter((a) => user && a.ownerId !== user.id).length;
+  const numberOfIssues = [...assets].filter((asset) => !isEditable(asset)).length;
   if (numberOfIssues > 0) {
     const $t = get(t);
     toastManager.warning($t('errors.cant_change_metadata_assets_count', { values: { count: numberOfIssues } }));
   }
   return ids;
+};
+
+export const getDeletableAssets = (assets: TimelineAsset[], force: boolean): TimelineAsset[] => {
+  const $t = get(t);
+  const deletable = assets.filter((asset) =>
+    force ? sharedLibraryManager.canDeletePermanently(asset) : sharedLibraryManager.canEditAsset(asset),
+  );
+
+  const skipped = assets.length - deletable.length;
+  if (skipped > 0) {
+    toastManager.warning(
+      force
+        ? $t('shared_library_cannot_delete_permanently', { values: { count: skipped } })
+        : $t('errors.cant_change_metadata_assets_count', { values: { count: skipped } }),
+    );
+  }
+
+  const othersCount = deletable.filter((asset) => !sharedLibraryManager.isOwner(asset)).length;
+  if (!force && othersCount > 0) {
+    toastManager.info(
+      $t('shared_library_owner_notified', {
+        values: { user: sharedLibraryManager.partner?.name ?? '', count: othersCount },
+      }),
+    );
+  }
+
+  return deletable;
 };
 
 export const selectAllAssets = async (timelineManager: TimelineManager, assetInteraction: AssetMultiSelectManager) => {

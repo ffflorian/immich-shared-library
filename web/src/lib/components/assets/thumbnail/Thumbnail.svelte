@@ -12,6 +12,7 @@
   import { AssetMediaSize, AssetVisibility, type UserResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import {
+    mdiAccountMultiple,
     mdiArchiveArrowDownOutline,
     mdiCameraBurst,
     mdiCheckCircle,
@@ -23,6 +24,7 @@
     mdiRotate360,
   } from '@mdi/js';
   import { onMount } from 'svelte';
+  import { t } from 'svelte-i18n';
   import type { ClassValue } from 'svelte/elements';
   import { fade } from 'svelte/transition';
   import ImageThumbnail from './ImageThumbnail.svelte';
@@ -322,6 +324,18 @@
         {#if !authManager.isSharedLink && asset.isFavorite}
           <div class="absolute inset-s-2 bottom-2 z-2">
             <Icon data-testid="favorite-icon" icon={mdiHeart} size="24" class="text-white" />
+          </div>
+        {/if}
+
+        {#if !authManager.isSharedLink && asset.isShared}
+          <div class={['absolute inset-e-2 z-2', assetOwner ? 'bottom-7' : 'bottom-2']}>
+            <Icon
+              data-testid="shared-library-icon"
+              icon={mdiAccountMultiple}
+              size="24"
+              class="text-white"
+              aria-label={$t('in_shared_library')}
+            />
           </div>
         {/if}
 

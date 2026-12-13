@@ -25,6 +25,7 @@ export type Events = {
 
   AuthLogin: [LoginResponseDto];
   AuthLogout: [];
+  SharedLibraryUpdate: [];
   AuthUserLoaded: [UserAdminResponseDto];
 
   LanguageChange: [{ name: string; code: string; rtl?: boolean }];

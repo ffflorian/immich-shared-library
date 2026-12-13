@@ -1,5 +1,6 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
+import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
@@ -59,6 +60,7 @@ export class Mock {
       cleanup();
       locale.set('default');
       authManager.reset();
+      sharedLibraryManager.reset();
       queryClient.clear();
       resetPage();
       this.logger.teardown();

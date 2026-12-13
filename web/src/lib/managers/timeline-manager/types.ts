@@ -26,6 +26,7 @@ export type TimelineAsset = {
   fileCreatedAt: TimelineDateTime;
   visibility: AssetVisibility;
   isFavorite: boolean;
+  isShared?: boolean;
   isTrashed: boolean;
   isVideo: boolean;
   isImage: boolean;

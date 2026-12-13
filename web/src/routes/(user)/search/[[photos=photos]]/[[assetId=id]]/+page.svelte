@@ -372,7 +372,7 @@
             onclick={handleSelectAll}
           />
           <ActionButton action={Actions.AddToAlbum} />
-          {#if assetMultiSelectManager.isAllUserOwned}
+          {#if assetMultiSelectManager.isAllEditable}
             <FavoriteAction
               removeFavorite={assetMultiSelectManager.isAllFavorite}
               onFavorite={(ids, isFavorite) => {
@@ -388,20 +388,26 @@
             <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
               <ActionMenuItem action={Actions.AddToAlbum} />
               <DownloadAction menuItem />
+              <ActionMenuItem action={Actions.MoveToSharedLibrary} />
+              <ActionMenuItem action={Actions.MoveToPersonalLibrary} />
               <ChangeDate menuItem />
               <ChangeDescription menuItem />
               <ChangeLocation menuItem />
               <ActionMenuItem action={Actions.Archive} />
               <ActionMenuItem action={Actions.Unarchive} />
-              <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
+              {#if assetMultiSelectManager.isAllUserOwned}
+                <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
+              {/if}
               <ActionMenuItem action={Actions.Tag} />
 
               <DeleteAssets menuItem {onAssetDelete} onUndoDelete={onSearchQueryUpdate} />
 
-              <hr />
-              <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
-              <ActionMenuItem action={Actions.RefreshMetadataJob} />
-              <ActionMenuItem action={Actions.TranscodeVideoJob} />
+              {#if assetMultiSelectManager.isAllUserOwned}
+                <hr />
+                <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
+                <ActionMenuItem action={Actions.RefreshMetadataJob} />
+                <ActionMenuItem action={Actions.TranscodeVideoJob} />
+              {/if}
             </ButtonContextMenu>
           {:else}
             <DownloadAction />

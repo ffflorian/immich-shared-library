@@ -3,6 +3,7 @@ import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manage
 import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import AssetAddToAlbumModal from '#lib/modals/AssetAddToAlbumModal.svelte';
 import AssetTagModal from '#lib/modals/AssetTagModal.svelte';
@@ -22,8 +23,10 @@ import {
   AssetMediaSize,
   AssetTypeEnum,
   AssetVisibility,
+  addSharedLibraryAssets,
   bulkTagAssets,
   getAssetInfo,
+  removeSharedLibraryAssets,
   runAssetJobs,
   updateAsset,
   updateAssets,
@@ -34,6 +37,8 @@ import {
 import { modalManager, toastManager, type ActionItem } from '@immich/ui';
 import {
   mdiAccountCircleOutline,
+  mdiAccountMultipleMinusOutline,
+  mdiAccountMultiplePlusOutline,
   mdiAlertOutline,
   mdiArchiveArrowDownOutline,
   mdiArchiveArrowUpOutline,
@@ -87,9 +92,11 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     title: $t('to_archive'),
     icon: mdiArchiveArrowDownOutline,
     shortcuts: [{ key: 'a', shift: true }],
-    $if: () => assetMultiSelectManager.isAllUserOwned && !assetMultiSelectManager.isAllArchived,
+    $if: () => assetMultiSelectManager.isAllEditable && !assetMultiSelectManager.isAllArchived,
     onAction: async () => {
-      const assets = ownedAssets.filter((asset) => asset.visibility !== AssetVisibility.Archive);
+      const assets = assetMultiSelectManager.editableAssets.filter(
+        (asset) => asset.visibility !== AssetVisibility.Archive,
+      );
       if (await handleSetVisibility(assets, AssetVisibility.Archive)) {
         assetMultiSelectManager.clear();
       }
@@ -113,7 +120,7 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
   const Tag: ActionItem = {
     title: $t('tag'),
     icon: mdiTagMultipleOutline,
-    $if: () => authManager.preferences.tags.enabled && assetMultiSelectManager.isAllUserOwned,
+    $if: () => authManager.preferences.tags.enabled && assetMultiSelectManager.isAllEditable,
     onAction: async () => {
       if (await modalManager.show(AssetTagModal, { assetIds })) {
         assetMultiSelectManager.clear();
@@ -126,9 +133,9 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     title: $t('unarchive'),
     icon: mdiArchiveArrowUpOutline,
     shortcuts: [{ key: 'a', shift: true }],
-    $if: () => assetMultiSelectManager.isAllUserOwned && assetMultiSelectManager.isAllArchived,
+    $if: () => assetMultiSelectManager.isAllEditable && assetMultiSelectManager.isAllArchived,
     onAction: async () => {
-      if (await handleSetVisibility(ownedAssets, AssetVisibility.Timeline)) {
+      if (await handleSetVisibility(assetMultiSelectManager.editableAssets, AssetVisibility.Timeline)) {
         assetMultiSelectManager.clear();
       }
     },
@@ -159,10 +166,40 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     $if: () => ownedAssets.every((asset) => asset.isVideo),
   };
 
+  const MoveToSharedLibrary: ActionItem = {
+    title: $t('move_to_shared_library'),
+    icon: mdiAccountMultiplePlusOutline,
+    $if: () =>
+      sharedLibraryManager.isEnabled &&
+      assetMultiSelectManager.isAllUserOwned &&
+      assetMultiSelectManager.assets.some((asset) => sharedLibraryManager.canMoveToSharedLibrary(asset)),
+    onAction: async () => {
+      const ids = assetMultiSelectManager.assets
+        .filter((asset) => sharedLibraryManager.canMoveToSharedLibrary(asset))
+        .map(({ id }) => id);
+      if (await handleMoveToSharedLibrary(ids)) {
+        assetMultiSelectManager.clear();
+      }
+    },
+  };
+
+  const MoveToPersonalLibrary: ActionItem = {
+    title: $t('move_to_personal_library'),
+    icon: mdiAccountMultipleMinusOutline,
+    $if: () => assetMultiSelectManager.isAllUserOwned && assetMultiSelectManager.isAllInSharedLibrary,
+    onAction: async () => {
+      if (await handleMoveToPersonalLibrary(assetIds)) {
+        assetMultiSelectManager.clear();
+      }
+    },
+  };
+
   return {
     AddToAlbum,
     Archive,
     CreateSharedLink,
+    MoveToPersonalLibrary,
+    MoveToSharedLibrary,
     RemoveFromAlbum,
     Tag,
     Unarchive,
@@ -181,6 +218,7 @@ export const getAssetActions = (
   const sharedLink = getSharedLink();
   const authUser = authManager.authenticated ? authManager.user : undefined;
   const isOwner = !!(authUser && authUser.id === asset.ownerId);
+  const canEdit = isOwner || !!(authUser && asset.isShared);
   const isAlbumOwner = !!(authUser && authUser.id === album?.albumUsers.at(0)?.user.id);
   const smartSearchEnabled = !!authUser && readPreloadedQuery(getUserConfigQuery()).machineLearning.clip.enabled;
 
@@ -208,7 +246,7 @@ export const getAssetActions = (
 
   const SharedLinkDownload: ActionItem = {
     ...Download,
-    $if: () => isOwner || !!sharedLink?.allowDownload,
+    $if: () => canEdit || !!sharedLink?.allowDownload,
   };
 
   const PlayMotionPhoto: ActionItem = {
@@ -239,7 +277,7 @@ export const getAssetActions = (
   const Favorite: ActionItem = {
     title: $t('to_favorite'),
     icon: mdiHeartOutline,
-    $if: () => isOwner && !asset.isFavorite,
+    $if: () => canEdit && !asset.isFavorite,
     onAction: () => handleFavorite(asset),
     shortcuts: [{ key: 'f' }],
   };
@@ -247,7 +285,7 @@ export const getAssetActions = (
   const Unfavorite: ActionItem = {
     title: $t('unfavorite'),
     icon: mdiHeart,
-    $if: () => isOwner && asset.isFavorite,
+    $if: () => canEdit && asset.isFavorite,
     onAction: () => handleUnfavorite(asset),
     shortcuts: [{ key: 'f' }],
   };
@@ -255,7 +293,7 @@ export const getAssetActions = (
   const Rate: ActionItem = {
     title: $t('rate_asset'),
     description: $t('rate_asset_description'),
-    $if: () => isOwner && authManager.preferences.ratings.enabled,
+    $if: () => canEdit && authManager.preferences.ratings.enabled,
     onAction: ({ event }) => handleRate(asset, event instanceof KeyboardEvent ? Number(event.key) : NaN),
     shortcuts: [0, 1, 2, 3, 4, 5].map((key) => ({ key: String(key) })),
   };
@@ -324,7 +362,7 @@ export const getAssetActions = (
   const TagPeople: ActionItem = {
     title: $t('tag_people'),
     icon: mdiFaceRecognition,
-    $if: () => isOwner && asset.type === AssetTypeEnum.Image && !asset.isTrashed,
+    $if: () => canEdit && asset.type === AssetTypeEnum.Image && !asset.isTrashed,
     onAction: () => assetViewerManager.toggleFaceEditMode(),
     shortcuts: { key: 'p' },
   };
@@ -334,7 +372,7 @@ export const getAssetActions = (
     icon: mdiTune,
     $if: () =>
       !sharedLink &&
-      isOwner &&
+      canEdit &&
       asset.type === AssetTypeEnum.Image &&
       !asset.livePhotoVideoId &&
       asset.exifInfo?.projectionType !== ProjectionType.EQUIRECTANGULAR &&
@@ -355,7 +393,7 @@ export const getAssetActions = (
   const ViewInTimeline: ActionItem = {
     title: $t('view_in_timeline'),
     icon: mdiImageSearch,
-    $if: () => isOwner && asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed,
+    $if: () => canEdit && asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed,
     onAction: () => goto(Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id })),
   };
 
@@ -392,7 +430,30 @@ export const getAssetActions = (
     $if: () => asset.type === AssetTypeEnum.Video,
   };
 
+  const MoveToSharedLibrary: ActionItem = {
+    title: $t('move_to_shared_library'),
+    icon: mdiAccountMultiplePlusOutline,
+    $if: () =>
+      !sharedLink &&
+      sharedLibraryManager.canMoveToSharedLibrary({
+        ownerId: asset.ownerId,
+        isShared: asset.isShared,
+        isTrashed: asset.isTrashed,
+        visibility: asset.visibility,
+      }),
+    onAction: () => handleMoveToSharedLibrary([asset.id]),
+  };
+
+  const MoveToPersonalLibrary: ActionItem = {
+    title: $t('move_to_personal_library'),
+    icon: mdiAccountMultipleMinusOutline,
+    $if: () => !sharedLink && isOwner && !!asset.isShared,
+    onAction: () => handleMoveToPersonalLibrary([asset.id]),
+  };
+
   return {
+    MoveToPersonalLibrary,
+    MoveToSharedLibrary,
     Share,
     Download,
     DownloadOriginal,
@@ -557,6 +618,41 @@ export const handleTagAssets = async (assetIds: string[], tagIds: string[]) => {
     return true;
   } catch (error) {
     handleError(error, $t('errors.failed_to_tag_assets'));
+    return false;
+  }
+};
+
+export const handleMoveToSharedLibrary = async (ids: string[]) => {
+  const $t = await getFormatter();
+  try {
+    await addSharedLibraryAssets({ bulkIdsDto: { ids } });
+    toastManager.primary($t('moved_to_shared_library_count', { values: { count: ids.length } }));
+    return true;
+  } catch (error) {
+    handleError(error, $t('errors.unable_to_move_to_shared_library'));
+    return false;
+  }
+};
+
+export const handleMoveToPersonalLibrary = async (ids: string[]) => {
+  const $t = await getFormatter();
+  const confirmed = await modalManager.showDialog({
+    title: $t('move_to_personal_library'),
+    prompt: $t('move_to_personal_library_confirmation', {
+      values: { count: ids.length, user: sharedLibraryManager.partner?.name ?? '' },
+    }),
+    confirmText: $t('move'),
+  });
+  if (!confirmed) {
+    return false;
+  }
+
+  try {
+    await removeSharedLibraryAssets({ bulkIdsDto: { ids } });
+    toastManager.primary($t('moved_to_personal_library_count', { values: { count: ids.length } }));
+    return true;
+  } catch (error) {
+    handleError(error, $t('errors.unable_to_move_to_personal_library'));
     return false;
   }
 };

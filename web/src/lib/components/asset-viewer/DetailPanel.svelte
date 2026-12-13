@@ -8,6 +8,7 @@
   import { timeToLoadTheMap } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
   import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
@@ -21,7 +22,14 @@
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, getAssetInfo, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
-  import { mdiCamera, mdiCameraIris, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
+  import {
+    mdiAccountMultiple,
+    mdiCamera,
+    mdiCameraIris,
+    mdiClose,
+    mdiImageOutline,
+    mdiInformationOutline,
+  } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -42,6 +50,12 @@
   let { asset, currentAlbum = null }: Props = $props();
 
   let isOwner = $derived(authManager.authenticated && authManager.user.id === asset.ownerId);
+  let canEdit = $derived(isOwner || (authManager.authenticated && !!asset.isShared));
+  let sharedLibraryLabel = $derived(
+    isOwner || !sharedLibraryManager.partner
+      ? $t('in_shared_library')
+      : $t('shared_by_user', { values: { user: sharedLibraryManager.partner.name } }),
+  );
   let latlng = $derived(
     (() => {
       const lat = asset.exifInfo?.latitude;
@@ -138,9 +152,16 @@
       </section>
     {/if}
 
-    <DetailPanelDescription {asset} {isOwner} />
-    <DetailPanelRating {asset} {isOwner} />
-    <DetailPanelPeople {asset} {isOwner} {previousRoute} />
+    <DetailPanelDescription {asset} isOwner={canEdit} />
+    <DetailPanelRating {asset} isOwner={canEdit} />
+    <DetailPanelPeople {asset} isOwner={canEdit} {previousRoute} />
+
+    {#if asset.isShared && !authManager.isSharedLink}
+      <div class="flex items-center gap-4 px-4 pt-4" data-testid="shared-library-info">
+        <Icon icon={mdiAccountMultiple} size="24" />
+        <Text size="small">{sharedLibraryLabel}</Text>
+      </div>
+    {/if}
 
     <div class="p-4">
       {#if asset.exifInfo}
@@ -263,7 +284,7 @@
         </div>
       {/if}
 
-      <DetailPanelLocation {isOwner} {asset} />
+      <DetailPanelLocation isOwner={canEdit} {asset} />
     </div>
   </section>
 
@@ -364,7 +385,7 @@
 
   {#if authManager.authenticated && authManager.preferences.tags.enabled}
     <section class="relative px-2 pb-12 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
-      <DetailPanelTags {asset} {isOwner} />
+      <DetailPanelTags {asset} isOwner={canEdit} />
     </section>
   {/if}
 {/if}

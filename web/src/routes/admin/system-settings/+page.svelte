@@ -9,6 +9,7 @@
   import { getSystemConfigActions } from '#lib/services/system-config.service.ts';
   import { Alert, CommandPaletteDefaultProvider, Container } from '@immich/ui';
   import {
+    mdiAccountMultiple,
     mdiAccountOutline,
     mdiBackupRestore,
     mdiBellOutline,
@@ -47,6 +48,7 @@
   import NightlyTasksSettings from './NightlyTasksSettings.svelte';
   import NotificationSettings from './NotificationSettings.svelte';
   import ServerSettings from './ServerSettings.svelte';
+  import SharedLibrarySettings from './SharedLibrarySettings.svelte';
   import ThemeSettings from './ThemeSettings.svelte';
   import TrashSettings from './TrashSettings.svelte';
   import UserSettings from './UserSettings.svelte';
@@ -157,6 +159,13 @@
       subtitle: $t('admin.server_settings_description'),
       key: 'server',
       icon: mdiServerOutline,
+    },
+    {
+      component: SharedLibrarySettings,
+      title: $t('admin.shared_library_settings'),
+      subtitle: $t('admin.shared_library_settings_description'),
+      key: 'shared-library',
+      icon: mdiAccountMultiple,
     },
     {
       component: StorageTemplateSettings,

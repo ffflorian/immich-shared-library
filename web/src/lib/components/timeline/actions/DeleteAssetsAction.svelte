@@ -5,6 +5,7 @@
   import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
   import { showDeleteModal } from '#lib/stores/preferences.store.ts';
   import { deleteAssets, type OnDelete, type OnUndoDelete } from '#lib/utils/actions.ts';
+  import { getDeletableAssets } from '#lib/utils/asset-utils.ts';
   import { IconButton, modalManager } from '@immich/ui';
   import { mdiDeleteForeverOutline, mdiDeleteOutline, mdiTimerSand } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -23,7 +24,10 @@
   let loading = $state(false);
 
   const onAction = async () => {
-    const assets = assetMultiSelectManager.ownedAssets;
+    const assets = getDeletableAssets(assetMultiSelectManager.assets, force);
+    if (assets.length === 0) {
+      return;
+    }
 
     if (force && $showDeleteModal) {
       const confirmed = await modalManager.show(AssetDeleteConfirmModal, { size: assets.length });

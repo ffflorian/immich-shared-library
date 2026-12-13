@@ -20,7 +20,7 @@
   import { searchStore } from '#lib/stores/search.svelte.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { deleteAssets } from '#lib/utils/actions.ts';
-  import { selectAllAssets } from '#lib/utils/asset-utils.ts';
+  import { getDeletableAssets, selectAllAssets } from '#lib/utils/asset-utils.ts';
   import { isModalOpen, modalManager } from '@immich/ui';
   import { goto } from '$app/navigation';
 
@@ -35,7 +35,10 @@
 
   const trashOrDelete = async (forceRequested?: boolean) => {
     const force = forceRequested || !featureFlagsManager.value.trash;
-    const selectedAssets = assetInteraction.assets;
+    const selectedAssets = getDeletableAssets(assetInteraction.assets, force);
+    if (selectedAssets.length === 0) {
+      return;
+    }
 
     if ($showDeleteModal && force) {
       const confirmed = await modalManager.show(AssetDeleteConfirmModal, { size: selectedAssets.length });
@@ -64,7 +67,7 @@
   };
 
   const toggleFavoriteSelected = async () => {
-    const allAssets = assetInteraction.ownedAssets;
+    const allAssets = assetInteraction.editableAssets;
     const isFavorite = allAssets.some((a) => !a.isFavorite);
     const assetsToUpdate = allAssets.filter((asset) => asset.isFavorite !== isFavorite);
     await toggleFavoriteAssets(assetsToUpdate, isFavorite);

@@ -64,6 +64,19 @@ immich-server:
 | `server/src/services/{asset,trash,stack,search,timeline,base}.service.ts` | Trash rules, owner-only changes, owner notifications, `isShared` in responses |
 | `server/src/dtos/{asset-response,time-bucket}.dto.ts` | Optional `isShared` field and `library` timeline filter |
 | `server/src/enum.ts`, `server/src/types.ts`, `server/src/constants.ts` | System metadata key `ffflorian.shared-library` and the API tag |
+| `web/src/lib/managers/shared-library-manager.svelte.ts` | New: Shared Library status and permission rules for the web |
+| `web/src/routes/admin/system-settings/SharedLibrarySettings.svelte` | New: admin section to pick the two members or turn it off |
+| `web/src/lib/services/asset.service.ts`, `web/src/lib/managers/asset-multi-select-manager.svelte.ts`, `web/src/lib/utils/asset-utils.ts` | Editing shared assets, move actions, trash rules |
+| `web/src/lib/components/assets/thumbnail/Thumbnail.svelte`, `web/src/lib/components/asset-viewer/*` | Shared Library badge, "Shared by" info, edit and delete rules in the viewer |
+| `web/src/routes/(user)/{photos,search,map,recently-added,albums}/…` | Selection actions for shared assets; library switcher on the photos page |
+| `i18n/en.json` | New strings (other locales fall back to English) |
+
+## Known flaky upstream tests
+
+These upstream medium tests sometimes fail because of row-ordering races; rerun the CI job:
+
+- `server/test/medium/specs/sync/sync-album-user.spec.ts` ("should detect and sync a new shared user")
+- `server/test/medium/specs/repositories/person-user.repository.spec.ts` ("should not create a person when only the role changes")
 
 ## Upstream workflows
 

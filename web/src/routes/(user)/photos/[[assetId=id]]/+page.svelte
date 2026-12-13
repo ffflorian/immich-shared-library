@@ -20,6 +20,7 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
+  import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
@@ -29,14 +30,25 @@
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { AssetVisibility } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider, ImageCarousel } from '@immich/ui';
+  import { AssetVisibility, SharedLibraryFilter } from '@immich/sdk';
+  import { ActionButton, Button, CommandPaletteDefaultProvider, ImageCarousel } from '@immich/ui';
   import { mdiDotsVertical } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  const options = { visibility: AssetVisibility.Timeline, withStacked: true, withPartners: true };
+  let library = $state(SharedLibraryFilter.Both);
+  const options = $derived({
+    visibility: AssetVisibility.Timeline,
+    withStacked: true,
+    withPartners: true,
+    library: sharedLibraryManager.isEnabled ? library : undefined,
+  });
+  const libraryFilters = $derived([
+    { value: SharedLibraryFilter.Both, label: $t('both_libraries') },
+    { value: SharedLibraryFilter.Personal, label: $t('personal_library') },
+    { value: SharedLibraryFilter.Shared, label: $t('shared_library') },
+  ]);
 
   let selectedAssets = $derived(assetMultiSelectManager.assets);
   let isLinkActionAvailable = $derived.by(() => {
@@ -89,6 +101,24 @@
 </script>
 
 <UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} scrollbar={false}>
+  {#snippet buttons()}
+    {#if sharedLibraryManager.isEnabled}
+      <div class="flex gap-1" role="group" aria-label={$t('library')} data-testid="library-filter">
+        {#each libraryFilters as filter (filter.value)}
+          <Button
+            size="small"
+            shape="round"
+            color="secondary"
+            variant={library === filter.value ? 'filled' : 'ghost'}
+            aria-pressed={library === filter.value}
+            onclick={() => (library = filter.value)}
+          >
+            {filter.label}
+          </Button>
+        {/each}
+      </div>
+    {/if}
+  {/snippet}
   <Timeline
     enableRouting={true}
     bind:timelineManager
@@ -121,7 +151,7 @@
     <SelectAllAssets {timelineManager} assetInteraction={assetMultiSelectManager} />
     <ActionButton action={Actions.AddToAlbum} />
 
-    {#if assetMultiSelectManager.isAllUserOwned}
+    {#if assetMultiSelectManager.isAllEditable}
       <FavoriteAction
         removeFavorite={assetMultiSelectManager.isAllFavorite}
         onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
@@ -129,8 +159,12 @@
 
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
         <DownloadAction menuItem />
-        <ActionMenuItem action={StackActions.Stack} />
-        <ActionMenuItem action={StackActions.Unstack} />
+        <ActionMenuItem action={Actions.MoveToSharedLibrary} />
+        <ActionMenuItem action={Actions.MoveToPersonalLibrary} />
+        {#if assetMultiSelectManager.isAllUserOwned}
+          <ActionMenuItem action={StackActions.Stack} />
+          <ActionMenuItem action={StackActions.Unstack} />
+        {/if}
         {#if isLinkActionAvailable}
           <LinkLivePhotoAction
             menuItem
@@ -150,11 +184,13 @@
           onAssetDelete={(assetIds) => timelineManager.removeAssets(assetIds)}
           onUndoDelete={(assets) => timelineManager.upsertAssets(assets)}
         />
-        <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
-        <hr />
-        <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
-        <ActionMenuItem action={Actions.RefreshMetadataJob} />
-        <ActionMenuItem action={Actions.TranscodeVideoJob} />
+        {#if assetMultiSelectManager.isAllUserOwned}
+          <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
+          <hr />
+          <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
+          <ActionMenuItem action={Actions.RefreshMetadataJob} />
+          <ActionMenuItem action={Actions.TranscodeVideoJob} />
+        {/if}
       </ButtonContextMenu>
     {:else}
       <DownloadAction />

@@ -2,6 +2,7 @@
   import { shortcuts } from '#lib/actions/shortcut.ts';
   import { AssetAction } from '#lib/constants.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
+  import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
   import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
   import { showDeleteModal } from '#lib/stores/preferences.store.ts';
   import { deleteAssets as deleteAssetsUtil, type OnUndoDelete } from '#lib/utils/actions.ts';
@@ -22,11 +23,15 @@
 
   let { asset, onAction, preAction, onUndoDelete = undefined }: Props = $props();
 
-  const forceDefault = $derived(asset.isTrashed || !featureFlagsManager.value.trash);
+  const canDeletePermanently = $derived(sharedLibraryManager.canDeletePermanently(asset));
+  const forceDefault = $derived(canDeletePermanently && (asset.isTrashed || !featureFlagsManager.value.trash));
 
   const trashOrDelete = async (forceRequest?: boolean) => {
     const timelineAsset = toTimelineAsset(asset);
-    const force = forceDefault || forceRequest;
+    const force = canDeletePermanently && (forceDefault || forceRequest);
+    if (!force && (asset.isTrashed || !featureFlagsManager.value.trash)) {
+      return;
+    }
 
     if (force) {
       if ($showDeleteModal) {
@@ -49,6 +54,11 @@
     }
 
     preAction({ type: AssetAction.TRASH, asset: timelineAsset });
+    if (!canDeletePermanently) {
+      toastManager.info(
+        $t('shared_library_owner_notified', { values: { user: sharedLibraryManager.partner?.name ?? '', count: 1 } }),
+      );
+    }
     await deleteAssetsUtil(
       false,
       () => onAction({ type: AssetAction.TRASH, asset: timelineAsset }),
