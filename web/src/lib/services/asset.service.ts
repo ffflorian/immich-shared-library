@@ -166,18 +166,21 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     $if: () => ownedAssets.every((asset) => asset.isVideo),
   };
 
+  // Mixed selections (e.g. a joint album) move only the user's own items, everything else is skipped
+  const getSkippedOwnerIds = () =>
+    assetMultiSelectManager.assets
+      .filter((asset) => !sharedLibraryManager.isOwner(asset))
+      .map(({ ownerId }) => ownerId);
+
   const MoveToSharedLibrary: ActionItem = {
     title: $t('move_to_shared_library'),
     icon: mdiAccountMultiplePlusOutline,
-    $if: () =>
-      sharedLibraryManager.isEnabled &&
-      assetMultiSelectManager.isAllUserOwned &&
-      assetMultiSelectManager.assets.some((asset) => sharedLibraryManager.canMoveToSharedLibrary(asset)),
+    $if: () => assetMultiSelectManager.assets.some((asset) => sharedLibraryManager.canMoveToSharedLibrary(asset)),
     onAction: async () => {
       const ids = assetMultiSelectManager.assets
         .filter((asset) => sharedLibraryManager.canMoveToSharedLibrary(asset))
         .map(({ id }) => id);
-      if (await handleMoveToSharedLibrary(ids)) {
+      if (await handleMoveToSharedLibrary(ids, getSkippedOwnerIds())) {
         assetMultiSelectManager.clear();
       }
     },
@@ -186,9 +189,12 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
   const MoveToPersonalLibrary: ActionItem = {
     title: $t('move_to_personal_library'),
     icon: mdiAccountMultipleMinusOutline,
-    $if: () => assetMultiSelectManager.isAllUserOwned && assetMultiSelectManager.isAllInSharedLibrary,
+    $if: () => assetMultiSelectManager.assets.some((asset) => sharedLibraryManager.canMoveToPersonalLibrary(asset)),
     onAction: async () => {
-      if (await handleMoveToPersonalLibrary(assetIds)) {
+      const ids = assetMultiSelectManager.assets
+        .filter((asset) => sharedLibraryManager.canMoveToPersonalLibrary(asset))
+        .map(({ id }) => id);
+      if (await handleMoveToPersonalLibrary(ids, getSkippedOwnerIds())) {
         assetMultiSelectManager.clear();
       }
     },
@@ -622,11 +628,37 @@ export const handleTagAssets = async (assetIds: string[], tagIds: string[]) => {
   }
 };
 
-export const handleMoveToSharedLibrary = async (ids: string[]) => {
+const SHARED_LIBRARY_CHUNK_SIZE = 1000;
+
+const inChunks = async (ids: string[], action: (chunk: string[]) => Promise<unknown>) => {
+  for (let index = 0; index < ids.length; index += SHARED_LIBRARY_CHUNK_SIZE) {
+    await action(ids.slice(index, index + SHARED_LIBRARY_CHUNK_SIZE));
+  }
+};
+
+const getSkippedDescription = ($t: MessageFormatter, skippedOwnerIds: string[]) => {
+  if (skippedOwnerIds.length === 0) {
+    return undefined;
+  }
+
+  const partner = sharedLibraryManager.partner;
+  const count = skippedOwnerIds.length;
+  return partner && skippedOwnerIds.every((ownerId) => ownerId === partner.id)
+    ? $t('shared_library_skipped_partner_items', { values: { count, user: partner.name } })
+    : $t('shared_library_skipped_other_items', { values: { count } });
+};
+
+const showMoveToast = (title: string, description?: string) =>
+  toastManager.primary(description ? { title, description } : title, description ? { timeout: 6000 } : undefined);
+
+export const handleMoveToSharedLibrary = async (ids: string[], skippedOwnerIds: string[] = []) => {
   const $t = await getFormatter();
   try {
-    await addSharedLibraryAssets({ bulkIdsDto: { ids } });
-    toastManager.primary($t('moved_to_shared_library_count', { values: { count: ids.length } }));
+    await inChunks(ids, (chunk) => addSharedLibraryAssets({ bulkIdsDto: { ids: chunk } }));
+    showMoveToast(
+      $t('moved_to_shared_library_count', { values: { count: ids.length } }),
+      getSkippedDescription($t, skippedOwnerIds),
+    );
     return true;
   } catch (error) {
     handleError(error, $t('errors.unable_to_move_to_shared_library'));
@@ -634,7 +666,7 @@ export const handleMoveToSharedLibrary = async (ids: string[]) => {
   }
 };
 
-export const handleMoveToPersonalLibrary = async (ids: string[]) => {
+export const handleMoveToPersonalLibrary = async (ids: string[], skippedOwnerIds: string[] = []) => {
   const $t = await getFormatter();
   const confirmed = await modalManager.showDialog({
     title: $t('move_to_personal_library'),
@@ -648,8 +680,11 @@ export const handleMoveToPersonalLibrary = async (ids: string[]) => {
   }
 
   try {
-    await removeSharedLibraryAssets({ bulkIdsDto: { ids } });
-    toastManager.primary($t('moved_to_personal_library_count', { values: { count: ids.length } }));
+    await inChunks(ids, (chunk) => removeSharedLibraryAssets({ bulkIdsDto: { ids: chunk } }));
+    showMoveToast(
+      $t('moved_to_personal_library_count', { values: { count: ids.length } }),
+      getSkippedDescription($t, skippedOwnerIds),
+    );
     return true;
   } catch (error) {
     handleError(error, $t('errors.unable_to_move_to_personal_library'));

@@ -33,7 +33,7 @@ Everything is designed so that switching back to upstream Immich is always possi
 | Rights of the other person | View, like, star rating, edit (date, location, description, crop/rotate), archive, faces, add to their own albums, move to trash, restore |
 | Owner-only | Add to / remove from the Shared Library, delete permanently, stacks, `AssetCopy`, locked folder |
 | Trash | The other person can only move to the trash. Nothing is deleted immediately. The owner gets a notification. Trashed shared photos appear in both trashes. Only the owner can delete permanently; otherwise the normal trash expiry applies |
-| Removing a photo from the library | Also removes it from albums owned by the other person |
+| Removing a photo from the library | Also removes it from albums owned by the other person, except albums the photo's owner is a member of (e.g. a joint shared album), because the album itself still grants access |
 | Turning the feature off | Nothing is copied. Each photo is visible only to its owner again. The other person's photos are removed from albums. Shared flags are kept, so turning it back on with the same pair restores the library (album entries are not restored). Choosing a different pair clears **all** shared flags, so a photo shared with one person never silently becomes shared with someone else |
 | People / faces | Already shared through cluster groups, so person search and person pages include shared photos |
 | Tags | Personal: tags you add to the other person's photo are visible only to you |
@@ -141,7 +141,7 @@ immich-server:
     - photos in the locked folder are refused
   - **`unshare(assetIds)`**, owner only:
     - deletes the flag
-    - removes the photo from albums owned by the other member (`album_asset` doesn't record who added a photo, so album ownership is the rule)
+    - removes the photo from albums owned by the other member (`album_asset` doesn't record who added a photo, so album ownership is the rule), but keeps it in albums the photo's owner is a member of (same rule when turning the feature off)
   - **when the owner moves a photo to the locked folder,** it is unshared automatically
 - **`server/src/utils/shared-library.ts`:** a single scope condition used by every query:
 
@@ -244,3 +244,11 @@ Afterwards, every photo belongs only to its owner again. Likes, edits, faces and
 - **Official mobile app:** doesn't show the other person's shared photos and has no badge. The delete rules still apply, because the server enforces them.
 - **Tags and memories** stay per person.
 - **Rebasing:** each upstream update needs a rebase plus a check of the ownership checks. New ones upstream may need the scope condition too.
+
+## Feedback round 1 (2026-12-13)
+
+Done:
+
+1. **Library switcher:** a small pill with three icon buttons (Both, Personal, Shared) floating top-right next to the scrubber, replacing the text buttons that sat on top of the grid. When Personal or Shared is active, the pill shows its name. It is hidden while selecting.
+2. **Mixed selections:** "Move to Shared Library" and "Move to Personal Library" show up as soon as the selection holds at least one of the user's own items that can be moved, and move only those. The toast says how many items of the other member were skipped. Requests are sent in chunks of 1,000 IDs.
+3. **Joint albums:** moving a photo back to the Personal Library (or turning the feature off) no longer removes it from albums the photo's owner is a member of.

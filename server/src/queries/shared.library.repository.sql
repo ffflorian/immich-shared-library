@@ -62,6 +62,16 @@ where
       and "album_user"."role" = $2
       and "album_user"."userId" = $3::uuid
   )
+  and not exists (
+    select
+      1 as "exists"
+    from
+      "album_user" as "owner_membership"
+      inner join "asset" as "album_entry_asset" on "album_entry_asset"."id" = "album_asset"."assetId"
+    where
+      "owner_membership"."albumId" = "album_asset"."albumId"
+      and "owner_membership"."userId" = "album_entry_asset"."ownerId"
+  )
 
 -- SharedLibraryRepository.countSharedAssets
 select

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AlbumUserRole, AssetVisibility } from 'src/enum.js';
@@ -8,6 +8,20 @@ import { anyUuid, asUuid } from 'src/utils/database.js';
 import { SHARED_LIBRARY_ASSET_KEY, isVisibleInSharedLibrary } from 'src/utils/shared-library.js';
 
 export type SharedLibraryAssetOwner = { id: string; ownerId: string };
+
+// An album entry whose asset owner is also a member of the album (e.g. a shared album both members use)
+// does not depend on the Shared Library, because the album itself grants access. Those entries are kept.
+const isOwnerNotAlbumMember = (eb: ExpressionBuilder<DB, 'album_asset'>) =>
+  eb.not(
+    eb.exists(
+      eb
+        .selectFrom('album_user as owner_membership')
+        .innerJoin('asset as album_entry_asset', 'album_entry_asset.id', 'album_asset.assetId')
+        .select(sql.lit(1).as('exists'))
+        .whereRef('owner_membership.albumId', '=', 'album_asset.albumId')
+        .whereRef('owner_membership.userId', '=', 'album_entry_asset.ownerId'),
+    ),
+  );
 
 @Injectable()
 export class SharedLibraryRepository {
@@ -108,6 +122,7 @@ export class SharedLibraryRepository {
             .where('album_user.userId', '=', asUuid(albumOwnerId)),
         ),
       )
+      .where((eb) => isOwnerNotAlbumMember(eb))
       .executeTakeFirst();
 
     return Number(result.numDeletedRows);
@@ -139,6 +154,7 @@ export class SharedLibraryRepository {
             .whereRef('asset.ownerId', '!=', 'album_user.userId'),
         ),
       )
+      .where((eb) => isOwnerNotAlbumMember(eb))
       .executeTakeFirst();
 
     return Number(result.numDeletedRows);
@@ -163,6 +179,7 @@ export class SharedLibraryRepository {
       .where('album_user.userId', '=', anyUuid(userIds))
       .where('asset.ownerId', '=', anyUuid(userIds))
       .whereRef('asset.ownerId', '!=', 'album_user.userId')
+      .where((eb) => isOwnerNotAlbumMember(eb))
       .executeTakeFirstOrThrow();
 
     return Number(count);

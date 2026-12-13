@@ -1,6 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { Kysely } from 'kysely';
-import { AssetStatus, AssetVisibility, NotificationType, Permission, SystemMetadataKey } from 'src/enum.js';
+import {
+  AlbumUserRole,
+  AssetStatus,
+  AssetVisibility,
+  NotificationType,
+  Permission,
+  SystemMetadataKey,
+} from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
@@ -223,6 +230,39 @@ describe(SharedLibraryService.name, () => {
     const albums = ctx.get(AlbumRepository);
     await expect(albums.getAssetIds(partnerAlbum.id!, [photo.id])).resolves.toEqual(new Set());
     await expect(albums.getAssetIds(ownerAlbum.id!, [photo.id])).resolves.toEqual(new Set([photo.id]));
+  });
+
+  it('should keep unshared photos in albums the owner is a member of', async () => {
+    const { sut, ctx, ownerAuth, owner, partner, newPhoto } = await setup();
+    const photo = await newPhoto(owner.id);
+    await sut.updateAdmin({ userIds: [owner.id, partner.id] });
+    await sut.shareAssets(ownerAuth, { ids: [photo.id] });
+    const { album: jointAlbum } = await ctx.newAlbum({ ownerId: partner.id }, [photo.id]);
+    await ctx.newAlbumUser({ albumId: jointAlbum.id!, userId: owner.id });
+    const { album: partnerAlbum } = await ctx.newAlbum({ ownerId: partner.id }, [photo.id]);
+
+    await expect(sut.getAdmin()).resolves.toMatchObject({ albumEntryCount: 1 });
+
+    await sut.unshareAssets(ownerAuth, { ids: [photo.id] });
+
+    const albums = ctx.get(AlbumRepository);
+    await expect(albums.getAssetIds(jointAlbum.id!, [photo.id])).resolves.toEqual(new Set([photo.id]));
+    await expect(albums.getAssetIds(partnerAlbum.id!, [photo.id])).resolves.toEqual(new Set());
+  });
+
+  it('should keep album entries the owner can still see when turning off', async () => {
+    const { sut, ctx, ownerAuth, owner, partner, newPhoto } = await setup();
+    const photo = await newPhoto(owner.id);
+    await sut.updateAdmin({ userIds: [owner.id, partner.id] });
+    await sut.shareAssets(ownerAuth, { ids: [photo.id] });
+    const { album: jointAlbum } = await ctx.newAlbum({ ownerId: partner.id }, [photo.id]);
+    await ctx.newAlbumUser({ albumId: jointAlbum.id!, userId: owner.id, role: AlbumUserRole.Viewer });
+
+    await sut.updateAdmin({ userIds: [] });
+
+    await expect(ctx.get(AlbumRepository).getAssetIds(jointAlbum.id!, [photo.id])).resolves.toEqual(
+      new Set([photo.id]),
+    );
   });
 
   it('should turn off, keep the shared flags and restore them for the same pair', async () => {

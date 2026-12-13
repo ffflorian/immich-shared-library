@@ -18,8 +18,13 @@ test('filters the timeline by library', async ({ api, render, settle }) => {
   await settle();
 
   await expect.element(page.getByTestId('library-filter')).toBeVisible();
+  await expect.element(page.getByTestId('library-filter-label')).not.toBeInTheDocument();
   await page.getByRole('button', { name: 'shared_library', exact: true }).click();
   await settle();
 
   expect(api.getTimeBuckets.calls.at(-1)?.params).toMatchObject({ library: 'shared' });
+  await expect
+    .element(page.getByRole('button', { name: 'shared_library', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true');
+  await expect.element(page.getByTestId('library-filter-label')).toHaveTextContent('shared_library');
 });

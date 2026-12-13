@@ -5,6 +5,7 @@
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
+  import LibraryFilterSwitcher from '#lib/components/timeline/LibraryFilterSwitcher.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import ChangeDate from '#lib/components/timeline/actions/ChangeDateAction.svelte';
   import ChangeDescription from '#lib/components/timeline/actions/ChangeDescriptionAction.svelte';
@@ -31,7 +32,7 @@
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetVisibility, SharedLibraryFilter } from '@immich/sdk';
-  import { ActionButton, Button, CommandPaletteDefaultProvider, ImageCarousel } from '@immich/ui';
+  import { ActionButton, CommandPaletteDefaultProvider, ImageCarousel } from '@immich/ui';
   import { mdiDotsVertical } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
@@ -44,11 +45,6 @@
     withPartners: true,
     library: sharedLibraryManager.isEnabled ? library : undefined,
   });
-  const libraryFilters = $derived([
-    { value: SharedLibraryFilter.Both, label: $t('both_libraries') },
-    { value: SharedLibraryFilter.Personal, label: $t('personal_library') },
-    { value: SharedLibraryFilter.Shared, label: $t('shared_library') },
-  ]);
 
   let selectedAssets = $derived(assetMultiSelectManager.assets);
   let isLinkActionAvailable = $derived.by(() => {
@@ -101,24 +97,6 @@
 </script>
 
 <UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} scrollbar={false}>
-  {#snippet buttons()}
-    {#if sharedLibraryManager.isEnabled}
-      <div class="flex gap-1" role="group" aria-label={$t('library')} data-testid="library-filter">
-        {#each libraryFilters as filter (filter.value)}
-          <Button
-            size="small"
-            shape="round"
-            color="secondary"
-            variant={library === filter.value ? 'filled' : 'ghost'}
-            aria-pressed={library === filter.value}
-            onclick={() => (library = filter.value)}
-          >
-            {filter.label}
-          </Button>
-        {/each}
-      </div>
-    {/if}
-  {/snippet}
   <Timeline
     enableRouting={true}
     bind:timelineManager
@@ -139,6 +117,12 @@
       <EmptyPlaceholder text={$t('no_assets_message')} onClick={() => openFileUploadDialog()} class="mx-auto mt-10" />
     {/snippet}
   </Timeline>
+  {#if sharedLibraryManager.isEnabled && !assetMultiSelectManager.selectionActive}
+    <!-- Desktop: keep clear of the 60px scrubber plus the layout padding -->
+    <div class="pointer-events-none absolute inset-e-4 top-4 z-2 md:inset-e-19">
+      <LibraryFilterSwitcher bind:value={library} />
+    </div>
+  {/if}
 </UserPageLayout>
 
 {#if assetMultiSelectManager.selectionActive}
