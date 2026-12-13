@@ -1,0 +1,238 @@
+# Shared Library: plan for the private immich fork
+
+Status: **planned, not started.** Implementation starts only after an explicit "go".
+
+The goal is a shared library that works like Apple Photos, for two people, in a private fork of Immich.
+Everything is designed so that switching back to upstream Immich is always possible.
+
+## Ground rules
+
+- **Never open a pull request against upstream (`immich-app/immich`).** All PRs, if any, target `ffflorian/immich-shared-library`. See [Never PR against upstream](#never-pr-against-upstream).
+- **Switching back must always work:**
+  - no database migrations
+  - no schema changes
+  - no changes to the system config JSON
+  - the fork's own data lives under keys that upstream ignores
+- **The fork is based on a release tag, not upstream `main`.** The base is **v3.4.2**.
+- **Follow the repo's `AGENTS.md`:**
+  - run all tasks through mise
+  - never hand-edit generated files
+  - put new strings in `i18n/en.json` only
+  - no code comments
+- **Line references below are from upstream `main` (`4ffb74c5d`).** They may differ slightly in v3.4.2; the same code exists there.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Name | **Shared Library** (key `ffflorian.shared-library`) |
+| Participants | Exactly two users |
+| Setup | Admin picks the two users in Administration → Settings → Shared Library |
+| Which photos | Manual: the owner adds or removes their own photos |
+| Clients | Server + web. The official mobile app is not changed |
+| Rights of the other person | View, like, star rating, edit (date, location, description, crop/rotate), archive, faces, add to their own albums, move to trash, restore |
+| Owner-only | Add to / remove from the Shared Library, delete permanently, stacks, `AssetCopy`, locked folder |
+| Trash | The other person can only move to the trash. Nothing is deleted immediately. The owner gets a notification. Trashed shared photos appear in both trashes. Only the owner can delete permanently; otherwise the normal trash expiry applies |
+| Removing a photo from the library | Also removes it from albums owned by the other person |
+| Turning the feature off | Nothing is copied. Each photo is visible only to its owner again. The other person's photos are removed from albums. Shared flags are kept, so turning it back on with the same pair restores the library (album entries are not restored). Choosing a different pair clears the flags |
+| People / faces | Already shared through cluster groups, so person search and person pages include shared photos |
+| Tags | Personal: tags you add to the other person's photo are visible only to you |
+| Memories | Per person (other people's photos would show broken thumbnails after switching back) |
+| Partner sharing | Should be off between the two of you, otherwise the partner sees all photos and manual sharing has no effect |
+| Hosting | Own image `ghcr.io/ffflorian/immich-server`, public, `linux/amd64` only |
+
+## Storage (no migrations)
+
+| What | Where | After switching back to upstream |
+|---|---|---|
+| Members | `system_metadata`, key `ffflorian.shared-library`, `{ userIds: [a, b] }` | Ignored. Upstream only reads that table by specific keys (`server/src/repositories/system-metadata.repository.ts:19`) |
+| Whether a photo is shared | `asset_metadata`, key `ffflorian.shared-library`, one row per shared photo | Ignored. Shows up as ordinary metadata in the API |
+| Likes, rating, edits, archive, trash | The usual columns on the asset row | They stay. Favorites belong to the owner |
+| Trash notifications | `notification`, type `Custom` | Rendered normally |
+
+Upstream refuses to start if the database contains a migration it doesn't know (`server/src/repositories/database.repository.ts:388`), and it validates the system config JSON strictly (`server/src/utils/config.ts:135`). That is why none of these are used.
+
+## Step 0: repository, CI and hosting
+
+**Status:** done locally, not yet committed or pushed. Still open, on GitHub:
+1. Enable Actions in the fork's Actions tab. GitHub keeps fork workflows off until then.
+2. Right afterwards, disable all upstream workflows (everything except "Fork - Shared Library").
+3. After the first image push, make the `immich-server` package public.
+
+### Repository
+
+- The GitHub repo is renamed to `ffflorian/immich-shared-library`, and local `origin` points to it.
+- `upstream` is `immich-app/immich`, fetch only. Its push URL is set to `DISABLED`.
+- `gh repo set-default ffflorian/immich-shared-library` is set, so `gh pr create` targets the fork by default.
+
+### Branches
+
+- `main` stays as it was when forked.
+- `shared-library` holds the feature, based on tag `v3.4.2`.
+- For new upstream releases, rebase `shared-library` onto the new tag.
+- Image tags: `v3.4.2-shared-library.N`. The base version must be equal to or older than the version running in production; it must never be ahead of it.
+
+### Never PR against upstream
+
+- `gh` defaults to the fork (see above). Always pass `--repo ffflorian/immich-shared-library` explicitly anyway.
+- `AGENTS.md` starts with a fork section that forbids PRs, issues and discussions on `immich-app/immich`. On v3.4.2 this file is new, since upstream only added it later.
+- Pushing to `upstream` fails locally.
+
+### Disable upstream workflows
+
+Nearly all upstream workflows use Immich's own GitHub app token (`create-workflow-token` with `PUSH_O_MATIC_*` secrets). That includes `test.yml` and `docker.yml`, so they fail on the fork.
+
+- Disable them in GitHub (`gh workflow disable <name> -R ffflorian/immich-shared-library`) instead of deleting the files, so rebases don't conflict.
+
+### Workflow `.github/workflows/fork-shared-library.yml`
+
+The fork-specific file name means it never conflicts with upstream files. Every job only runs in `ffflorian/immich-shared-library`.
+
+- **Triggers:** push to `shared-library`, tags `v*-shared-library.*`, pull requests into `shared-library`, and manual runs (`workflow_dispatch`).
+- **Test jobs:**
+  - **`server-unit`:** `mise run //server:ci-unit` (format, lint, type check, unit tests)
+  - **`server-medium`:** `mise run ci-medium`, with a GHCR login for the test images
+  - **`web`:** `mise run ci-unit` (format, type check, svelte-check, unit tests) and `mise run lint`
+  - **`i18n`:** prettier on `i18n/`; fails if anything changes
+  - **`open-api`:** regenerates the spec and the TypeScript SDK; fails if either changes
+- **`image` job** (only for tags and manual runs; needs all test jobs):
+  - for tags, checks that the tag matches `v<server/package.json version>-shared-library.N`
+  - buildx, then GHCR login with `GITHUB_TOKEN` (`packages: write`)
+  - `docker/build-push-action` with `file: server/Dockerfile`, `context: .`, `platforms: linux/amd64`, and a `type=gha` cache
+  - tags: `ghcr.io/ffflorian/immich-server:<git tag>` and `:shared-library-latest`; manual runs push `:shared-library-sha-<commit>` instead
+  - passes `BUILD_REPOSITORY=ffflorian/immich-shared-library`, so the version info and source link in the web UI point to the fork
+- Actions are pinned to the same commit SHAs as upstream.
+
+### Dockerfile
+
+- `server/Dockerfile` has a new `BUILD_REPOSITORY` build argument (default `immich-app/immich`) instead of hard-coded upstream URLs.
+
+### Hosting (`docker-compose.yml`)
+
+Only the server image changes. Postgres, Redis and machine learning stay on upstream v3.4.2.
+
+```yaml
+immich-server:
+  image: ghcr.io/ffflorian/immich-server:v3.4.2-shared-library.1
+```
+
+**License (AGPL-3.0):** the fork repo is public, which satisfies the source requirement.
+
+## Step 1: server
+
+### New files (keeps rebasing easy)
+
+- **`server/src/repositories/shared-library.repository.ts`**
+  - members: read and write in `system_metadata`
+  - shared flags: read and write in `asset_metadata`
+  - removing photos from the other member's albums
+- **`server/src/services/shared-library.service.ts`**
+  - **membership:** get and set (admin only). When saving a different pair:
+    - delete the shared flags of users who are no longer members
+    - remove the other person's photos from albums
+  - **turning it off:** keep the flags and remove the other person's photos from albums
+  - **a deleted user** switches the library off
+  - **`share(assetIds)`**, owner only:
+    - live-photo video parts and all photos in a stack go along with the main photo
+    - photos in the locked folder are refused
+  - **`unshare(assetIds)`**, owner only:
+    - deletes the flag
+    - removes the photo from albums owned by the other member (`album_asset` doesn't record who added a photo, so album ownership is the rule)
+  - **when the owner moves a photo to the locked folder,** it is unshared automatically
+- **`server/src/utils/shared-library.ts`:** a single scope condition used by every query:
+
+  ```
+  asset.ownerId = me
+    OR (asset.ownerId = other AND <shared> AND visibility != locked)
+  ```
+
+  Parameter `library`: `both` (default) | `personal` | `shared`.
+- **Controller + DTOs:**
+  - `GET /shared-library` (members, for the web)
+  - `PUT /shared-library/assets` and `DELETE /shared-library/assets`
+  - `GET /admin/shared-library` and `PUT /admin/shared-library` (admin only)
+
+### Changes to existing files
+
+1. **Access** (`server/src/utils/access.ts`, `server/src/repositories/access.repository.ts`)
+   - New check `sharedLibrary.checkAccess(userId, assetIds)`, which allows:
+     - `AssetRead`, `AssetView`, `AssetDownload`
+     - `AssetShare` (albums, `server/src/services/album.service.ts:242`)
+     - `AssetUpdate`, except setting `visibility = locked`
+     - `AssetEditGet`, `AssetEditCreate`, `AssetEditDelete`
+     - `PersonCreate`, `PersonReassign`, `FaceDelete`
+   - New permission for moving to the trash and restoring. Restore currently uses `AssetDelete` (`server/src/services/trash.service.ts:20`), so the two have to be separated.
+   - Owner only: permanent delete, `AssetCopy`, stacks (`server/src/services/stack.service.ts:23`), share/unshare.
+2. **Delete/trash** (`server/src/services/asset.service.ts` `deleteAll`, `server/src/services/trash.service.ts`, `server/src/repositories/trash.repository.ts`)
+   - `force` on someone else's photo → 403.
+   - Trashing someone else's photo sends the owner one `Custom` notification per action ("<name> moved N of your photos to the trash", `data: { link: '/trash' }`).
+   - "Restore all" includes trashed shared photos.
+   - `empty` stays limited to your own photos.
+3. **Live updates:** websocket events (`on_asset_trash`, `on_asset_restore`, `on_asset_update`, resource changes) go to both members (`server/src/services/notification.service.ts:211`).
+4. **Queries use the scope condition** (about 20 places by owner today):
+   - **timeline:** `server/src/services/timeline.service.ts` and the bucket queries in `server/src/repositories/asset.repository.ts`, including favorites, archive, trash and person pages. Allow shared photos in the "other users" check at `server/src/services/timeline.service.ts:63`.
+   - **search:** `server/src/services/search.service.ts` `getUserIdsToSearch`, plus the scope for the new search API (`resolveSearchScopeV3`): metadata, smart, OCR, statistics, random, large, suggestions, cities
+   - **map:** `server/src/services/map.service.ts`, `server/src/repositories/map.repository.ts`
+   - **explore:** `getAssetIdByCity`, `getRecentlyCreatedAssetIds`
+   - **sidebar counts:** `getStatistics`
+5. **Responses**
+   - Favorites are visible on shared photos. Today they are hidden for non-owners in two places: `server/src/dtos/asset-response.dto.ts:221` and `server/src/repositories/asset.repository.ts:840`.
+   - New field `isShared` on `AssetResponseDto` and as a column in the timeline bucket response.
+6. **Reserved key:** the generic metadata endpoints (`PUT/DELETE /assets/metadata`, `/assets/:id/metadata`) refuse writes to `ffflorian.shared-library`.
+7. **Regenerate the clients:** `mise //:open-api`.
+
+## Step 2: web
+
+1. **Admin page:** "Shared Library" section under `web/src/routes/admin/system-settings/`.
+   - It has its own endpoint and is not part of the system config.
+   - Picking or removing users asks for confirmation and says how many photos and album entries are affected.
+2. **Permission helper** (`canEditAsset`, `canDeletePermanently`, `canShareToLibrary`), wired into the roughly 70 ownership checks, including:
+   - `web/src/lib/managers/asset-multi-select-manager.svelte.ts`
+   - `web/src/lib/components/asset-viewer/AssetViewerNavBar.svelte`
+   - the `DetailPanel*.svelte` files
+   - `web/src/lib/services/asset.service.ts`
+   - the timeline routes
+3. **Share actions**
+   - "Move to Shared Library" / "Move to Personal Library" in the selection bar and the viewer menu, only for your own photos.
+   - Moving back asks for confirmation and mentions that the photo is removed from the other person's albums.
+4. **Badge:** a Shared Library icon on thumbnails (`web/src/lib/components/assets/thumbnail/Thumbnail.svelte`) and in the viewer. The info panel shows "Shared by <name>" or "In Shared Library".
+5. **Deleting**
+   - On the other person's photos: no "delete permanently", and shift+delete only moves to the trash.
+   - The confirmation says the owner will be notified.
+6. **Trash**
+   - Permanent delete is disabled for photos that aren't yours.
+   - "Empty trash" says how many photos stay because they belong to the other person.
+7. **Library switcher:** "Both / Personal / Shared" in the timeline.
+8. **Notification:** clicking the `Custom` notification opens `data.link`.
+9. **Text:** add strings to `i18n/en.json` and run `mise //:i18n:format-fix`.
+
+## Step 3: tests and docs
+
+- **Unit specs:** access rules, `deleteAll` (force on someone else's photo), restore, share/unshare (live photo, stack, locked), album cleanup, notification, membership changes, the reserved metadata key.
+- **Medium tests** (`server/test/medium`) for the scope condition: timeline, search, map, trash.
+- **End-to-end test** (`e2e/`):
+  1. Admin sets up the library.
+  2. A shares a photo.
+  3. B sees it, likes it, finds it by person and by text, and adds it to an album.
+  4. B trashes it: A gets a notification, and B's permanent delete is refused.
+  5. A restores it, then unshares it: it disappears from B's album.
+  6. The admin turns the library off.
+- **`FORK.md`** with the feature list, the branch and release process, and the rollback steps.
+
+## Switching back to upstream
+
+1. Optional, for a clean state: turn off Shared Library in the admin settings. This removes the other person's photos from albums.
+2. In `docker-compose.yml`, set `immich-server` back to `ghcr.io/immich-app/immich-server:v3.4.2` or any later version.
+3. Optional cleanup:
+   ```sql
+   DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';
+   DELETE FROM system_metadata WHERE key = 'ffflorian.shared-library';
+   ```
+
+Afterwards, every photo belongs only to its owner again. Likes, edits, faces and trash state stay as they are. Without step 1, albums keep the other person's photos.
+
+## Known limitations
+
+- **Official mobile app:** doesn't show the other person's shared photos and has no badge. The delete rules still apply, because the server enforces them.
+- **Tags and memories** stay per person.
+- **Rebasing:** each upstream update needs a rebase plus a check of the ownership checks. New ones upstream may need the scope condition too.
