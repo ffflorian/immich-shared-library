@@ -42,6 +42,15 @@
   <a href="readme_i18n/README_ml_IN.md">മലയാളം</a>
 </p>
 
+> [!IMPORTANT]
+> **This is a private fork of [immich](https://github.com/immich-app/immich), not the official project.**
+>
+> It adds a **Shared Library** like the one in Apple Photos. Two users share selected photos and videos with each other, and everything else stays the same as upstream immich. The fork follows upstream releases (currently v3.4.2) and publishes its own server image at `ghcr.io/ffflorian/immich-server`.
+>
+> The database stays compatible with upstream: the fork adds no migrations and no schema changes. You can switch back to the official image at any time (see [FORK.md](FORK.md#switching-back-to-upstream)).
+>
+> Please don't report problems with this fork to the immich team.
+
 
 > [!WARNING]
 > ⚠️ Always follow [3-2-1](https://www.backblaze.com/blog/the-3-2-1-backup-strategy/) backup plan for your precious photos and videos!
@@ -106,6 +115,7 @@ Access the demo [here](https://demo.immich.app). For the mobile app, you can use
 | Stacked Photos                               | Yes    | Yes |
 | Tags                                         | No     | Yes |
 | Folder View                                  | Yes    | Yes |
+| Shared Library (this fork only)              | No     | Yes |
 
 ## Translations
 
