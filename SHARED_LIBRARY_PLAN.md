@@ -101,7 +101,7 @@ The fork-specific file name means it never conflicts with upstream files. Every 
   - for tags, checks that the tag matches `v<server/package.json version>-shared-library.N`
   - buildx, then GHCR login with `GITHUB_TOKEN` (`packages: write`)
   - `docker/build-push-action` with `file: server/Dockerfile`, `context: .`, `platforms: linux/amd64`, and a `type=gha` cache
-  - tags: `ghcr.io/ffflorian/immich-server:<git tag>` and `:shared-library-latest`; manual runs push `:v<version>-shared-library-<commit>` instead
+  - tags: `ghcr.io/ffflorian/immich-server:<git tag>` and `:shared-library-latest`; pushes to `shared-library` and manual runs push `:v<version>-shared-library-<commit>` instead
   - passes `BUILD_REPOSITORY=ffflorian/immich-shared-library`, so the version info and source link in the web UI point to the fork
 - Actions are pinned to the same commit SHAs as upstream.
 
