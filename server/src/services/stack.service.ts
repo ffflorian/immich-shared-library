@@ -20,6 +20,15 @@ export class StackService extends BaseService {
 
   async create(auth: AuthDto, dto: StackCreateDto): Promise<StackResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: dto.assetIds });
+    const requested = new Set(dto.assetIds);
+    const owned = await this.accessRepository.asset.checkOwnerAccess(
+      auth.user.id,
+      requested,
+      auth.session?.hasElevatedPermission,
+    );
+    if (owned.size !== requested.size) {
+      throw new BadRequestException('Only the owner can stack assets');
+    }
 
     const stack = await this.stackRepository.create({ ownerId: auth.user.id }, dto.assetIds);
 

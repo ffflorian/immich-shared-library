@@ -384,8 +384,77 @@ with
       "asset"."duration",
       "asset"."id",
       "asset"."visibility",
-      asset."isFavorite"
-      and asset."ownerId" = $1 as "isFavorite",
+      (
+        "asset"."isFavorite" = $1
+        and (
+          "asset"."ownerId" = $2
+          or (
+            "asset"."ownerId" != $3
+            and (
+              "asset"."visibility" != $4
+              and "asset"."status" != $5
+              and exists (
+                select
+                  1 as "exists"
+                from
+                  "asset_metadata"
+                where
+                  "asset_metadata"."assetId" = "asset"."id"
+                  and "asset_metadata"."key" = $6
+              )
+              and exists (
+                select
+                  1 as "exists"
+                from
+                  "system_metadata"
+                where
+                  "system_metadata"."key" = $7
+                  and system_metadata.value -> 'userIds' @> jsonb_build_array($8::text, asset."ownerId"::text)
+              )
+              and exists (
+                select
+                  1 as "exists"
+                from
+                  "user" as "shared_library_owner"
+                where
+                  "shared_library_owner"."id" = "asset"."ownerId"
+                  and "shared_library_owner"."deletedAt" is null
+              )
+            )
+          )
+        )
+      ) as "isFavorite",
+      (
+        "asset"."visibility" != $9
+        and "asset"."status" != $10
+        and exists (
+          select
+            1 as "exists"
+          from
+            "asset_metadata"
+          where
+            "asset_metadata"."assetId" = "asset"."id"
+            and "asset_metadata"."key" = $11
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "system_metadata"
+          where
+            "system_metadata"."key" = $12
+            and system_metadata.value -> 'userIds' @> jsonb_build_array($13::text, asset."ownerId"::text)
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "user" as "shared_library_owner"
+          where
+            "shared_library_owner"."id" = "asset"."ownerId"
+            and "shared_library_owner"."deletedAt" is null
+        )
+      ) as "isShared",
       asset.type = 'IMAGE' as "isImage",
       asset."deletedAt" is not null as "isTrashed",
       "asset"."livePhotoVideoId",
@@ -427,14 +496,14 @@ with
         where
           "stacked"."stackId" = "asset"."stackId"
           and "stacked"."deletedAt" is null
-          and "stacked"."visibility" = $2
+          and "stacked"."visibility" = $14
         group by
           "stacked"."stackId"
       ) as "stacked_assets" on true
     where
       "asset"."deletedAt" is null
       and "asset"."visibility" in ('archive', 'timeline')
-      and date_trunc('MONTH', "localDateTime" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' = $3
+      and date_trunc('MONTH', "localDateTime" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' = $15
       and not exists (
         select
         from
@@ -454,6 +523,7 @@ with
       coalesce(array_agg("id"), '{}') as "id",
       coalesce(array_agg("visibility"), '{}') as "visibility",
       coalesce(array_agg("isFavorite"), '{}') as "isFavorite",
+      coalesce(array_agg("isShared"), '{}') as "isShared",
       coalesce(array_agg("isImage"), '{}') as "isImage",
       coalesce(array_agg("isTrashed"), '{}') as "isTrashed",
       coalesce(array_agg("livePhotoVideoId"), '{}') as "livePhotoVideoId",
@@ -498,12 +568,48 @@ from
   inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   inner join "cities" on "asset_exif"."city" = "cities"."city"
 where
-  "ownerId" = $2::uuid
-  and "visibility" = $3
-  and "type" = $4
+  (
+    "asset"."ownerId" = any ($2::uuid[])
+    or (
+      "asset"."ownerId" != $3
+      and (
+        "asset"."visibility" != $4
+        and "asset"."status" != $5
+        and exists (
+          select
+            1 as "exists"
+          from
+            "asset_metadata"
+          where
+            "asset_metadata"."assetId" = "asset"."id"
+            and "asset_metadata"."key" = $6
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "system_metadata"
+          where
+            "system_metadata"."key" = $7
+            and system_metadata.value -> 'userIds' @> jsonb_build_array($8::text, asset."ownerId"::text)
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "user" as "shared_library_owner"
+          where
+            "shared_library_owner"."id" = "asset"."ownerId"
+            and "shared_library_owner"."deletedAt" is null
+        )
+      )
+    )
+  )
+  and "visibility" = $9
+  and "type" = $10
   and "deletedAt" is null
 limit
-  $5
+  $11
 
 -- AssetRepository.getRecentlyCreatedAssetIds
 select
@@ -512,14 +618,50 @@ select
 from
   "asset"
 where
-  "ownerId" = $1::uuid
-  and "asset"."visibility" = $2
-  and "type" = $3
+  (
+    "asset"."ownerId" = any ($1::uuid[])
+    or (
+      "asset"."ownerId" != $2
+      and (
+        "asset"."visibility" != $3
+        and "asset"."status" != $4
+        and exists (
+          select
+            1 as "exists"
+          from
+            "asset_metadata"
+          where
+            "asset_metadata"."assetId" = "asset"."id"
+            and "asset_metadata"."key" = $5
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "system_metadata"
+          where
+            "system_metadata"."key" = $6
+            and system_metadata.value -> 'userIds' @> jsonb_build_array($7::text, asset."ownerId"::text)
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "user" as "shared_library_owner"
+          where
+            "shared_library_owner"."id" = "asset"."ownerId"
+            and "shared_library_owner"."deletedAt" is null
+        )
+      )
+    )
+  )
+  and "asset"."visibility" = $8
+  and "type" = $9
   and "deletedAt" is null
 order by
   "value" desc
 limit
-  $4
+  $10
 
 -- AssetRepository.detectOfflineExternalAssets
 begin

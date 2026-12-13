@@ -7,6 +7,7 @@ import { AlbumUserRole, AssetVisibility } from 'src/enum.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
+import { isSharedWithViewer } from 'src/utils/shared-library.js';
 
 class ActivityAccess {
   constructor(private db: Kysely<DB>) {}
@@ -679,6 +680,43 @@ class WorkflowAccess {
   }
 }
 
+class SharedLibraryAccess {
+  constructor(private db: Kysely<DB>) {}
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
+  @ChunkedSet({ paramIndex: 1 })
+  async checkAssetAccess(userId: string, assetIds: Set<string>) {
+    if (assetIds.size === 0) {
+      return new Set<string>();
+    }
+
+    return this.db
+      .selectFrom('asset')
+      .select('asset.id')
+      .where('asset.id', 'in', [...assetIds])
+      .where((eb) => isSharedWithViewer(userId, eb))
+      .execute()
+      .then((assets) => new Set(assets.map((asset) => asset.id)));
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
+  @ChunkedSet({ paramIndex: 1 })
+  async checkFaceAccess(userId: string, assetFaceIds: Set<string>) {
+    if (assetFaceIds.size === 0) {
+      return new Set<string>();
+    }
+
+    return this.db
+      .selectFrom('asset_face')
+      .innerJoin('asset', (join) => join.onRef('asset.id', '=', 'asset_face.assetId').on('asset.deletedAt', 'is', null))
+      .select('asset_face.id')
+      .where('asset_face.id', 'in', [...assetFaceIds])
+      .where((eb) => isSharedWithViewer(userId, eb))
+      .execute()
+      .then((faces) => new Set(faces.map((face) => face.id)));
+  }
+}
+
 @Injectable()
 export class AccessRepository {
   activity: ActivityAccess;
@@ -695,6 +733,7 @@ export class AccessRepository {
   partner: PartnerAccess;
   passkey: PasskeyAccess;
   session: SessionAccess;
+  sharedLibrary: SharedLibraryAccess;
   stack: StackAccess;
   tag: TagAccess;
   timeline: TimelineAccess;
@@ -715,6 +754,7 @@ export class AccessRepository {
     this.partner = new PartnerAccess(db);
     this.passkey = new PasskeyAccess(db);
     this.session = new SessionAccess(db);
+    this.sharedLibrary = new SharedLibraryAccess(db);
     this.stack = new StackAccess(db);
     this.tag = new TagAccess(db);
     this.timeline = new TimelineAccess(db);

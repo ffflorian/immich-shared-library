@@ -8,6 +8,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
+import { SharedLibraryRepository } from 'src/repositories/shared-library.repository.js';
 import { DB } from 'src/schema/index.js';
 import { SearchService } from 'src/services/search.service.js';
 import { newMediumService } from 'test/medium.factory.js';
@@ -29,6 +30,7 @@ const setup = (db?: Kysely<DB>) => {
       SearchRepository,
       PartnerRepository,
       PersonRepository,
+      SharedLibraryRepository,
     ],
     mock: [LoggingRepository],
   });

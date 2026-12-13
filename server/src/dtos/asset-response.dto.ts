@@ -94,6 +94,7 @@ export const AssetResponseSchema = SanitizedAssetResponseSchema.extend(
         'The UTC timestamp when the asset record was last updated in the database. This is automatically maintained by the database and reflects when any field in the asset was last modified.',
       ),
     isFavorite: z.boolean().describe('Is favorite'),
+    isShared: z.boolean().optional().describe('Is in the Shared Library'),
     isArchived: z.boolean().describe('Is archived'),
     isTrashed: z.boolean().describe('Is trashed'),
     isOffline: z.boolean().describe('Is offline'),
@@ -159,6 +160,7 @@ export type MapAsset = {
 export type AssetMapOptions = {
   withStack?: boolean;
   auth?: AuthDto;
+  sharedLibraryAssetIds?: Set<string>;
 };
 
 const peopleFromFaces = (faces?: MaybeDehydrated<AssetFace>[]): PersonResponseDto[] => {
@@ -190,7 +192,8 @@ const mapStack = (entity: { stack?: Stack | null }) => {
 };
 
 export function mapAsset(entity: MaybeDehydrated<MapAsset>, options: AssetMapOptions = {}): AssetResponseDto {
-  const { withStack = false, auth } = options;
+  const { withStack = false, auth, sharedLibraryAssetIds } = options;
+  const isShared = sharedLibraryAssetIds?.has(entity.id);
 
   if (isMetadataHidden(auth)) {
     const sanitizedAssetResponse: SanitizedAssetResponseDto = {
@@ -223,7 +226,8 @@ export function mapAsset(entity: MaybeDehydrated<MapAsset>, options: AssetMapOpt
     fileModifiedAt: asDateTimeString(entity.fileModifiedAt),
     localDateTime: asDateTimeString(entity.localDateTime),
     updatedAt: asDateTimeString(entity.updatedAt),
-    isFavorite: options.auth?.user.id === entity.ownerId && entity.isFavorite,
+    isFavorite: (options.auth?.user.id === entity.ownerId || !!isShared) && entity.isFavorite,
+    isShared,
     isArchived: entity.visibility === AssetVisibility.Archive,
     isTrashed: !!entity.deletedAt,
     visibility: entity.visibility,

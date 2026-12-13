@@ -1,0 +1,217 @@
+import { Injectable } from '@nestjs/common';
+import { Kysely, sql } from 'kysely';
+import { InjectKysely } from 'nestjs-kysely';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { AlbumUserRole, AssetVisibility } from 'src/enum.js';
+import { DB } from 'src/schema/index.js';
+import { anyUuid, asUuid } from 'src/utils/database.js';
+import { SHARED_LIBRARY_ASSET_KEY, isVisibleInSharedLibrary } from 'src/utils/shared-library.js';
+
+export type SharedLibraryAssetOwner = { id: string; ownerId: string };
+
+@Injectable()
+export class SharedLibraryRepository {
+  constructor(@InjectKysely() private db: Kysely<DB>) {}
+
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  getRelatedAssetIds(ownerId: string, assetIds: string[]): Promise<string[]> {
+    if (assetIds.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return this.db
+      .selectFrom('asset')
+      .select('asset.id')
+      .where('asset.ownerId', '=', asUuid(ownerId))
+      .where('asset.visibility', '!=', AssetVisibility.Locked)
+      .where((eb) =>
+        eb.or([
+          eb('asset.id', '=', anyUuid(assetIds)),
+          eb(
+            'asset.id',
+            'in',
+            eb
+              .selectFrom('asset as source')
+              .select('source.livePhotoVideoId')
+              .where('source.id', '=', anyUuid(assetIds))
+              .where('source.livePhotoVideoId', 'is not', null)
+              .$narrowType<{ livePhotoVideoId: string }>(),
+          ),
+          eb(
+            'asset.stackId',
+            'in',
+            eb
+              .selectFrom('asset as source')
+              .select('source.stackId')
+              .where('source.id', '=', anyUuid(assetIds))
+              .where('source.stackId', 'is not', null)
+              .$narrowType<{ stackId: string }>(),
+          ),
+        ]),
+      )
+      .execute()
+      .then((assets) => assets.map(({ id }) => id));
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async share(assetIds: string[]): Promise<void> {
+    if (assetIds.length === 0) {
+      return;
+    }
+
+    await this.db
+      .insertInto('asset_metadata')
+      .values(assetIds.map((assetId) => ({ assetId, key: SHARED_LIBRARY_ASSET_KEY, value: {} })))
+      .onConflict((oc) => oc.columns(['assetId', 'key']).doNothing())
+      .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async unshare(assetIds: string[]): Promise<void> {
+    if (assetIds.length === 0) {
+      return;
+    }
+
+    await this.db
+      .deleteFrom('asset_metadata')
+      .where('asset_metadata.assetId', '=', anyUuid(assetIds))
+      .where('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY)
+      .execute();
+  }
+
+  @GenerateSql()
+  async unshareAll(): Promise<number> {
+    const result = await this.db
+      .deleteFrom('asset_metadata')
+      .where('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY)
+      .executeTakeFirst();
+
+    return Number(result.numDeletedRows);
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID], DummyValue.UUID] })
+  async removeFromAlbumsOwnedBy(assetIds: string[], albumOwnerId: string): Promise<number> {
+    if (assetIds.length === 0) {
+      return 0;
+    }
+
+    const result = await this.db
+      .deleteFrom('album_asset')
+      .where('album_asset.assetId', '=', anyUuid(assetIds))
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('album_user')
+            .select(sql.lit(1).as('exists'))
+            .whereRef('album_user.albumId', '=', 'album_asset.albumId')
+            .where('album_user.role', '=', AlbumUserRole.Owner)
+            .where('album_user.userId', '=', asUuid(albumOwnerId)),
+        ),
+      )
+      .executeTakeFirst();
+
+    return Number(result.numDeletedRows);
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async removeFromOtherMembersAlbums(userIds: string[]): Promise<number> {
+    if (userIds.length < 2) {
+      return 0;
+    }
+
+    const result = await this.db
+      .deleteFrom('album_asset')
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('album_user')
+            .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+            .innerJoin('asset_metadata', (join) =>
+              join
+                .onRef('asset_metadata.assetId', '=', 'asset.id')
+                .on('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY),
+            )
+            .select(sql.lit(1).as('exists'))
+            .whereRef('album_user.albumId', '=', 'album_asset.albumId')
+            .where('album_user.role', '=', AlbumUserRole.Owner)
+            .where('album_user.userId', '=', anyUuid(userIds))
+            .where('asset.ownerId', '=', anyUuid(userIds))
+            .whereRef('asset.ownerId', '!=', 'album_user.userId'),
+        ),
+      )
+      .executeTakeFirst();
+
+    return Number(result.numDeletedRows);
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async countOtherMembersAlbumEntries(userIds: string[]): Promise<number> {
+    if (userIds.length < 2) {
+      return 0;
+    }
+
+    const { count } = await this.db
+      .selectFrom('album_asset')
+      .innerJoin('album_user', (join) =>
+        join.onRef('album_user.albumId', '=', 'album_asset.albumId').on('album_user.role', '=', AlbumUserRole.Owner),
+      )
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .innerJoin('asset_metadata', (join) =>
+        join.onRef('asset_metadata.assetId', '=', 'asset.id').on('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY),
+      )
+      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .where('album_user.userId', '=', anyUuid(userIds))
+      .where('asset.ownerId', '=', anyUuid(userIds))
+      .whereRef('asset.ownerId', '!=', 'album_user.userId')
+      .executeTakeFirstOrThrow();
+
+    return Number(count);
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async countSharedAssets(ownerIds: string[]): Promise<number> {
+    if (ownerIds.length === 0) {
+      return 0;
+    }
+
+    const { count } = await this.db
+      .selectFrom('asset_metadata')
+      .innerJoin('asset', 'asset.id', 'asset_metadata.assetId')
+      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .where('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY)
+      .where('asset.ownerId', '=', anyUuid(ownerIds))
+      .where('asset.deletedAt', 'is', null)
+      .executeTakeFirstOrThrow();
+
+    return Number(count);
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  async getVisibleAssetIds(viewerId: string, assetIds: string[]): Promise<Set<string>> {
+    if (assetIds.length === 0) {
+      return new Set();
+    }
+
+    const rows = await this.db
+      .selectFrom('asset')
+      .select('asset.id')
+      .where('asset.id', '=', anyUuid(assetIds))
+      .where((eb) => isVisibleInSharedLibrary(viewerId, eb))
+      .execute();
+
+    return new Set(rows.map(({ id }) => id));
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  getOwners(assetIds: string[]): Promise<SharedLibraryAssetOwner[]> {
+    if (assetIds.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return this.db
+      .selectFrom('asset')
+      .select(['asset.id', 'asset.ownerId'])
+      .where('asset.id', '=', anyUuid(assetIds))
+      .execute();
+  }
+}

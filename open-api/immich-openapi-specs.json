@@ -1372,6 +1372,98 @@
         "x-immich-state": "Stable"
       }
     },
+    "/admin/shared-library": {
+      "get": {
+        "description": "Retrieve the members of the Shared Library and how many assets and album entries it contains.",
+        "operationId": "getSharedLibraryConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibraryAdminResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve the Shared Library configuration",
+        "tags": [
+          "Shared Library"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "version": "v3.4.2",
+            "state": "Added"
+          }
+        ],
+        "x-immich-permission": "systemConfig.read"
+      },
+      "put": {
+        "description": "Set the two members of the Shared Library, or turn it off with an empty list. Turning it off or changing the members removes each member's photos from the other member's albums. Choosing a different pair clears all shared assets.",
+        "operationId": "updateSharedLibraryConfig",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedLibraryAdminUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibraryAdminResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update the Shared Library configuration",
+        "tags": [
+          "Shared Library"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "version": "v3.4.2",
+            "state": "Added"
+          }
+        ],
+        "x-immich-permission": "systemConfig.update"
+      }
+    },
     "/admin/users": {
       "get": {
         "description": "Search for users.",
@@ -14306,6 +14398,133 @@
         "x-immich-state": "Stable"
       }
     },
+    "/shared-library": {
+      "get": {
+        "description": "Retrieve whether the current user is a member of the Shared Library and who the other member is.",
+        "operationId": "getSharedLibrary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLibraryResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve the Shared Library",
+        "tags": [
+          "Shared Library"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v3.4.2",
+            "state": "Added"
+          }
+        ],
+        "x-immich-permission": "asset.read"
+      }
+    },
+    "/shared-library/assets": {
+      "delete": {
+        "description": "Move assets owned by the current user back to their personal library. They are also removed from the other member's albums.",
+        "operationId": "removeSharedLibraryAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Remove assets from the Shared Library",
+        "tags": [
+          "Shared Library"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v3.4.2",
+            "state": "Added"
+          }
+        ],
+        "x-immich-permission": "asset.update"
+      },
+      "put": {
+        "description": "Add assets owned by the current user to the Shared Library. Live photo videos and stacked assets are added with them.",
+        "operationId": "addSharedLibraryAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkIdsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Add assets to the Shared Library",
+        "tags": [
+          "Shared Library"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v3.4.2",
+            "state": "Added"
+          }
+        ],
+        "x-immich-permission": "asset.update"
+      }
+    },
     "/shared-links": {
       "get": {
         "description": "Retrieve a list of all shared links.",
@@ -16601,6 +16820,14 @@
             }
           },
           {
+            "name": "library",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SharedLibraryFilter"
+            }
+          },
+          {
             "name": "order",
             "required": false,
             "in": "query",
@@ -16797,6 +17024,14 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "library",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SharedLibraryFilter"
             }
           },
           {
@@ -18725,6 +18960,10 @@
     {
       "name": "Sessions",
       "description": "A session represents an authenticated login session for a user. Sessions also appear in the web application as \"Authorized devices\"."
+    },
+    {
+      "name": "Shared Library",
+      "description": "The Shared Library lets two users share selected assets with each other, like a shared library in Apple Photos."
     },
     {
       "name": "Shared links",
@@ -21694,6 +21933,10 @@
           },
           "isOffline": {
             "description": "Is offline",
+            "type": "boolean"
+          },
+          "isShared": {
+            "description": "Is in the Shared Library",
             "type": "boolean"
           },
           "isTrashed": {
@@ -28953,6 +29196,79 @@
         ],
         "type": "object"
       },
+      "SharedLibraryAdminResponseDto": {
+        "description": "Shared Library configuration",
+        "properties": {
+          "albumEntryCount": {
+            "description": "Number of album entries that contain the other member's shared assets",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sharedAssetCount": {
+            "description": "Number of assets in the Shared Library",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "users": {
+            "description": "Members of the Shared Library",
+            "items": {
+              "$ref": "#/components/schemas/UserResponseDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "albumEntryCount",
+          "sharedAssetCount",
+          "users"
+        ],
+        "type": "object"
+      },
+      "SharedLibraryAdminUpdateDto": {
+        "properties": {
+          "userIds": {
+            "description": "Members of the Shared Library; an empty list turns it off",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "userIds"
+        ],
+        "type": "object"
+      },
+      "SharedLibraryFilter": {
+        "description": "Which library to show: both, only the personal library, or only the Shared Library",
+        "enum": [
+          "both",
+          "personal",
+          "shared"
+        ],
+        "type": "string"
+      },
+      "SharedLibraryResponseDto": {
+        "description": "Shared Library of the current user",
+        "properties": {
+          "isEnabled": {
+            "description": "Whether the current user is a member of an active Shared Library",
+            "type": "boolean"
+          },
+          "partner": {
+            "$ref": "#/components/schemas/UserResponseDto",
+            "description": "The other member of the Shared Library"
+          }
+        },
+        "required": [
+          "isEnabled"
+        ],
+        "type": "object"
+      },
       "SharedLinkCreateDto": {
         "properties": {
           "albumId": {
@@ -33072,6 +33388,13 @@
           },
           "isImage": {
             "description": "Array indicating whether each asset is an image (false for videos)",
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "isShared": {
+            "description": "Array indicating whether each asset is in the Shared Library",
             "items": {
               "type": "boolean"
             },

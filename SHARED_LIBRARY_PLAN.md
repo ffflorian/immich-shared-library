@@ -34,7 +34,7 @@ Everything is designed so that switching back to upstream Immich is always possi
 | Owner-only | Add to / remove from the Shared Library, delete permanently, stacks, `AssetCopy`, locked folder |
 | Trash | The other person can only move to the trash. Nothing is deleted immediately. The owner gets a notification. Trashed shared photos appear in both trashes. Only the owner can delete permanently; otherwise the normal trash expiry applies |
 | Removing a photo from the library | Also removes it from albums owned by the other person |
-| Turning the feature off | Nothing is copied. Each photo is visible only to its owner again. The other person's photos are removed from albums. Shared flags are kept, so turning it back on with the same pair restores the library (album entries are not restored). Choosing a different pair clears the flags |
+| Turning the feature off | Nothing is copied. Each photo is visible only to its owner again. The other person's photos are removed from albums. Shared flags are kept, so turning it back on with the same pair restores the library (album entries are not restored). Choosing a different pair clears **all** shared flags, so a photo shared with one person never silently becomes shared with someone else |
 | People / faces | Already shared through cluster groups, so person search and person pages include shared photos |
 | Tags | Personal: tags you add to the other person's photo are visible only to you |
 | Memories | Per person (other people's photos would show broken thumbnails after switching back) |
@@ -54,10 +54,12 @@ Upstream refuses to start if the database contains a migration it doesn't know (
 
 ## Step 0: repository, CI and hosting
 
-**Status:** done locally, not yet committed or pushed. Still open, on GitHub:
-1. Enable Actions in the fork's Actions tab. GitHub keeps fork workflows off until then.
-2. Right afterwards, disable all upstream workflows (everything except "Fork - Shared Library").
-3. After the first image push, make the `immich-server` package public.
+**Status:** done.
+- Committed and pushed.
+- `shared-library` is the default branch.
+- All upstream workflows are disabled; only "Fork - Shared Library" is active.
+
+Still open: after the first image push, make the `immich-server` package public.
 
 ### Repository
 
@@ -120,6 +122,8 @@ immich-server:
 
 ## Step 1: server
 
+**Status:** done. Unit tests, medium tests against Postgres, lint, type check, OpenAPI and SQL files are up to date.
+
 ### New files (keeps rebasing easy)
 
 - **`server/src/repositories/shared-library.repository.ts`**
@@ -128,7 +132,7 @@ immich-server:
   - removing photos from the other member's albums
 - **`server/src/services/shared-library.service.ts`**
   - **membership:** get and set (admin only). When saving a different pair:
-    - delete the shared flags of users who are no longer members
+    - delete all shared flags (also on the first activation, which removes stale flags)
     - remove the other person's photos from albums
   - **turning it off:** keep the flags and remove the other person's photos from albums
   - **a deleted user** switches the library off

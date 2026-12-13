@@ -110,7 +110,9 @@ export class SearchService extends BaseService {
       },
     );
 
-    return this.mapResponse(items, { auth }, { nextPage: hasNextPage ? (page + 1).toString() : null });
+    return this.mapResponse(items, await this.getAssetMapOptions(auth, items), {
+      nextPage: hasNextPage ? (page + 1).toString() : null,
+    });
   }
 
   async searchStatistics(auth: AuthDto, dto: StatisticsSearchDto): Promise<SearchStatisticsResponseDto> {
@@ -147,7 +149,8 @@ export class SearchService extends BaseService {
       userIds,
       viewingUserId: auth.user.id,
     });
-    return items.map((item) => mapAsset(item, { auth }));
+    const mapOptions = await this.getAssetMapOptions(auth, items);
+    return items.map((item) => mapAsset(item, mapOptions));
   }
 
   async searchLargeAssets(auth: AuthDto, dto: LargeAssetSearchDto): Promise<AssetResponseDto[]> {
@@ -162,7 +165,8 @@ export class SearchService extends BaseService {
       userIds,
       viewingUserId: auth.user.id,
     });
-    return items.map((item) => mapAsset(item, { auth }));
+    const mapOptions = await this.getAssetMapOptions(auth, items);
+    return items.map((item) => mapAsset(item, mapOptions));
   }
 
   async searchSmart(auth: AuthDto, dto: SmartSearchDto): Promise<SearchResponseDto> {
@@ -194,43 +198,50 @@ export class SearchService extends BaseService {
       },
     );
 
-    return this.mapResponse(items, { auth }, { nextPage: hasNextPage ? (page + 1).toString() : null });
+    return this.mapResponse(items, await this.getAssetMapOptions(auth, items), {
+      nextPage: hasNextPage ? (page + 1).toString() : null,
+    });
   }
 
   async getAssetsByCity(auth: AuthDto): Promise<AssetResponseDto[]> {
     const userIds = await this.getUserIdsToSearch(auth);
-    const assets = await this.searchRepository.getAssetsByCity(userIds);
-    return assets.map((asset) => mapAsset(asset));
+    const assets = await this.searchRepository.getAssetsByCity(userIds, auth.user.id);
+    const mapOptions = await this.getAssetMapOptions(auth, assets);
+    return assets.map((asset) => mapAsset(asset, mapOptions));
   }
 
   async getSearchSuggestions(auth: AuthDto, dto: SearchSuggestionRequestDto) {
     const userIds = await this.getUserIdsToSearch(auth);
-    const suggestions = await this.getSuggestions(userIds, dto);
+    const suggestions = await this.getSuggestions(userIds, dto, auth.user.id);
     if (dto.includeNull) {
       suggestions.push(null);
     }
     return suggestions;
   }
 
-  private getSuggestions(userIds: string[], dto: SearchSuggestionRequestDto): Promise<Array<string | null>> {
+  private getSuggestions(
+    userIds: string[],
+    dto: SearchSuggestionRequestDto,
+    viewerId: string,
+  ): Promise<Array<string | null>> {
     switch (dto.type) {
       case SearchSuggestionType.COUNTRY: {
-        return this.searchRepository.getCountries(userIds);
+        return this.searchRepository.getCountries(userIds, viewerId);
       }
       case SearchSuggestionType.STATE: {
-        return this.searchRepository.getStates(userIds, dto);
+        return this.searchRepository.getStates(userIds, dto, viewerId);
       }
       case SearchSuggestionType.CITY: {
-        return this.searchRepository.getCities(userIds, dto);
+        return this.searchRepository.getCities(userIds, dto, viewerId);
       }
       case SearchSuggestionType.CAMERA_MAKE: {
-        return this.searchRepository.getCameraMakes(userIds, dto);
+        return this.searchRepository.getCameraMakes(userIds, dto, viewerId);
       }
       case SearchSuggestionType.CAMERA_MODEL: {
-        return this.searchRepository.getCameraModels(userIds, dto);
+        return this.searchRepository.getCameraModels(userIds, dto, viewerId);
       }
       case SearchSuggestionType.CAMERA_LENS_MODEL: {
-        return this.searchRepository.getCameraLensModels(userIds, dto);
+        return this.searchRepository.getCameraLensModels(userIds, dto, viewerId);
       }
       default: {
         return Promise.resolve([]);
@@ -255,7 +266,9 @@ export class SearchService extends BaseService {
       scope,
     );
 
-    return this.mapResponse(items, { auth }, { nextCursor: hasNextPage ? encodeSearchCursor(offset + size) : null });
+    return this.mapResponse(items, await this.getAssetMapOptions(auth, items), {
+      nextCursor: hasNextPage ? encodeSearchCursor(offset + size) : null,
+    });
   }
 
   private async searchStatisticsV3(auth: AuthDto, dto: StatisticsSearchDto): Promise<SearchStatisticsResponseDto> {
@@ -275,7 +288,8 @@ export class SearchService extends BaseService {
       },
       scope,
     );
-    return items.map((item) => mapAsset(item, { auth }));
+    const mapOptions = await this.getAssetMapOptions(auth, items);
+    return items.map((item) => mapAsset(item, mapOptions));
   }
 
   private async searchSmartV3(auth: AuthDto, dto: SmartSearchDto): Promise<SearchResponseDto> {
@@ -296,7 +310,7 @@ export class SearchService extends BaseService {
       scope,
     );
 
-    return this.mapResponse(items, { auth });
+    return this.mapResponse(items, await this.getAssetMapOptions(auth, items));
   }
 
   private async resolveSearchScopeV3(

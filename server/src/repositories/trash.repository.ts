@@ -3,6 +3,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetStatus } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
+import { isSharedWithViewer } from 'src/utils/shared-library.js';
 
 export class TrashRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
@@ -15,7 +16,7 @@ export class TrashRepository {
   async restore(userId: string): Promise<number> {
     const { numUpdatedRows } = await this.db
       .updateTable('asset')
-      .where('ownerId', '=', userId)
+      .where((eb) => eb.or([eb('asset.ownerId', '=', userId), isSharedWithViewer(userId, eb)]))
       .where('status', '=', AssetStatus.Trashed)
       .set({ status: AssetStatus.Active, deletedAt: null })
       .executeTakeFirst();

@@ -3,7 +3,7 @@ import { isUndefined, omitBy } from 'lodash-es';
 import { DateTime, Duration } from 'luxon';
 import type { AssetFile } from 'src/database.js';
 import { OnJob } from 'src/decorators.js';
-import { AssetResponseDto, SanitizedAssetResponseDto, mapAsset } from 'src/dtos/asset-response.dto.js';
+import { AssetResponseDto, MapAsset, SanitizedAssetResponseDto, mapAsset } from 'src/dtos/asset-response.dto.js';
 import {
   AssetBulkDeleteDto,
   AssetBulkUpdateDto,
@@ -51,6 +51,7 @@ import {
 import { updateLockedColumns } from 'src/utils/database.js';
 import { extractTimeZone } from 'src/utils/date.js';
 import { batched, findOrFail } from 'src/utils/misc.js';
+import { requireUnreservedMetadataKeys } from 'src/utils/shared-library.js';
 import { transformOcrBoundingBox } from 'src/utils/transform.js';
 
 @Injectable()
@@ -60,7 +61,7 @@ export class AssetService extends BaseService {
       requireElevatedPermission(auth);
     }
 
-    const stats = await this.assetRepository.getStatistics(auth.user.id, dto);
+    const stats = await this.assetRepository.getStatistics(auth.user.id, { ...dto, withSharedLibrary: true });
     return mapStats(stats);
   }
 
@@ -80,11 +81,12 @@ export class AssetService extends BaseService {
       throw new BadRequestException('Asset not found');
     }
 
-    return mapAsset(asset, { withStack: true, auth });
+    return mapAsset(asset, { withStack: true, ...(await this.getAssetMapOptions(auth, [asset])) });
   }
 
   async update(auth: AuthDto, id: string, dto: UpdateAssetDto): Promise<AssetResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: [id] });
+    await this.requireOwnerForRestrictedUpdate(auth, [id], dto);
 
     const { description, dateTimeOriginal, latitude, longitude, rating, ...rest } = dto;
     const repos = { asset: this.assetRepository, event: this.eventRepository };
@@ -116,8 +118,12 @@ export class AssetService extends BaseService {
       throw new BadRequestException('Asset not found');
     }
 
+    if (asset.visibility === AssetVisibility.Locked) {
+      await this.sharedLibraryRepository.unshare([id]);
+    }
+
     if (!wroteMetadata) {
-      this.websocketRepository.clientSend('on_asset_update', auth.user.id, mapAsset(asset, { auth }));
+      await this.sendAssetUpdates(auth, [asset]);
     }
 
     return this.get(auth, id) as Promise<AssetResponseDto>;
@@ -138,6 +144,7 @@ export class AssetService extends BaseService {
       timeZone,
     } = dto;
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids });
+    await this.requireOwnerForRestrictedUpdate(auth, ids, { visibility, duplicateId });
 
     const assetDto = omitBy({ isFavorite, visibility, duplicateId }, isUndefined);
     const exifDto = omitBy(
@@ -174,15 +181,14 @@ export class AssetService extends BaseService {
 
     if (visibility === AssetVisibility.Locked) {
       await this.albumRepository.removeAssetsFromAll(ids);
+      await this.sharedLibraryRepository.unshare(ids);
     }
 
     if (shouldWriteSidecar) {
       await this.jobRepository.queueAll(ids.map((id) => ({ name: JobName.SidecarWrite, data: { id } })));
     } else {
       const assets = await this.assetRepository.getByIds(ids);
-      for (const asset of assets) {
-        this.websocketRepository.clientSend('on_asset_update', auth.user.id, mapAsset(asset, { auth }));
-      }
+      await this.sendAssetUpdates(auth, assets);
     }
   }
 
@@ -374,7 +380,7 @@ export class AssetService extends BaseService {
   async deleteAll(auth: AuthDto, dto: AssetBulkDeleteDto): Promise<void> {
     const { ids, force } = dto;
 
-    await this.requireAccess({ auth, permission: Permission.AssetDelete, ids });
+    const sharedLibraryAssets = await this.requireTrashAccess(auth, ids, { force });
     await this.assetRepository.updateAll(ids, {
       deletedAt: new Date(),
       status: force ? AssetStatus.Deleted : AssetStatus.Trashed,
@@ -383,6 +389,57 @@ export class AssetService extends BaseService {
       assetIds: ids,
       userId: auth.user.id,
     });
+    await this.notifySharedLibraryOwners(auth, sharedLibraryAssets, 'trash');
+  }
+
+  private async requireOwnerForRestrictedUpdate(
+    auth: AuthDto,
+    ids: string[],
+    {
+      visibility,
+      livePhotoVideoId,
+      duplicateId,
+    }: { visibility?: AssetVisibility; livePhotoVideoId?: string | null; duplicateId?: string | null },
+  ) {
+    const isRestricted =
+      visibility === AssetVisibility.Locked ||
+      visibility === AssetVisibility.Hidden ||
+      livePhotoVideoId !== undefined ||
+      duplicateId !== undefined;
+    if (!isRestricted) {
+      return;
+    }
+
+    const requested = new Set(ids);
+    const owned = await this.accessRepository.asset.checkOwnerAccess(
+      auth.user.id,
+      requested,
+      auth.session?.hasElevatedPermission,
+    );
+    if (owned.size !== requested.size) {
+      throw new BadRequestException('Only the owner can change the visibility, live photo or duplicate of an asset');
+    }
+  }
+
+  private async sendAssetUpdates(auth: AuthDto, assets: MapAsset[]) {
+    const { sharedLibraryAssetIds } = await this.getAssetMapOptions(auth, assets);
+    for (const asset of assets) {
+      this.websocketRepository.clientSend(
+        'on_asset_update',
+        auth.user.id,
+        mapAsset(asset, { auth, sharedLibraryAssetIds }),
+      );
+      if (asset.ownerId === auth.user.id) {
+        continue;
+      }
+
+      const ownerAuth = { user: { id: asset.ownerId } } as AuthDto;
+      this.websocketRepository.clientSend(
+        'on_asset_update',
+        asset.ownerId,
+        mapAsset(asset, { auth: ownerAuth, sharedLibraryAssetIds }),
+      );
+    }
   }
 
   async getMetadata(auth: AuthDto, id: string): Promise<AssetMetadataResponseDto[]> {
@@ -409,6 +466,7 @@ export class AssetService extends BaseService {
   }
 
   async upsertBulkMetadata(auth: AuthDto, dto: AssetMetadataBulkUpsertDto): Promise<AssetMetadataBulkResponseDto[]> {
+    requireUnreservedMetadataKeys(dto.items.map(({ key }) => key));
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: dto.items.map((item) => item.assetId) });
 
     const uniqueKeys = new Set<string>();
@@ -425,6 +483,7 @@ export class AssetService extends BaseService {
   }
 
   async upsertMetadata(auth: AuthDto, id: string, dto: AssetMetadataUpsertDto): Promise<AssetMetadataResponseDto[]> {
+    requireUnreservedMetadataKeys(dto.items.map(({ key }) => key));
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: [id] });
 
     const uniqueKeys = new Set<string>();
@@ -450,11 +509,13 @@ export class AssetService extends BaseService {
   }
 
   async deleteMetadataByKey(auth: AuthDto, id: string, key: string): Promise<void> {
+    requireUnreservedMetadataKeys([key]);
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: [id] });
     return this.assetRepository.deleteMetadataByKey(id, key);
   }
 
   async deleteBulkMetadata(auth: AuthDto, dto: AssetMetadataBulkDeleteDto) {
+    requireUnreservedMetadataKeys(dto.items.map(({ key }) => key));
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: dto.items.map((item) => item.assetId) });
     await this.assetRepository.deleteBulkMetadata(dto.items);
   }

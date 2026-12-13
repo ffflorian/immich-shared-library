@@ -6,8 +6,44 @@ set
   "status" = $1,
   "deletedAt" = $2
 where
-  "ownerId" = $3
-  and "status" = $4
+  (
+    "asset"."ownerId" = $3
+    or (
+      "asset"."ownerId" != $4
+      and (
+        "asset"."visibility" != $5
+        and "asset"."status" != $6
+        and exists (
+          select
+            1 as "exists"
+          from
+            "asset_metadata"
+          where
+            "asset_metadata"."assetId" = "asset"."id"
+            and "asset_metadata"."key" = $7
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "system_metadata"
+          where
+            "system_metadata"."key" = $8
+            and system_metadata.value -> 'userIds' @> jsonb_build_array($9::text, asset."ownerId"::text)
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "user" as "shared_library_owner"
+          where
+            "shared_library_owner"."id" = "asset"."ownerId"
+            and "shared_library_owner"."deletedAt" is null
+        )
+      )
+    )
+  )
+  and "status" = $10
 
 -- TrashRepository.empty
 update "asset"

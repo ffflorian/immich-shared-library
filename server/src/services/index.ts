@@ -34,6 +34,7 @@ import { QueueService } from 'src/services/queue.service.js';
 import { SearchService } from 'src/services/search.service.js';
 import { ServerService } from 'src/services/server.service.js';
 import { SessionService } from 'src/services/session.service.js';
+import { SharedLibraryService } from 'src/services/shared-library.service.js';
 import { SharedLinkService } from 'src/services/shared-link.service.js';
 import { SmartInfoService } from 'src/services/smart-info.service.js';
 import { StackService } from 'src/services/stack.service.js';
@@ -84,6 +85,7 @@ export const services = [
   OcrService,
   ClusterGroupService,
   PartnerService,
+  SharedLibraryService,
   PasskeyService,
   PersonService,
   PluginService,

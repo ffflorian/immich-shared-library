@@ -46,6 +46,19 @@ describe(TrashService.name, () => {
       expect(mocks.trash.restoreAll).toHaveBeenCalledWith(['asset1', 'asset2']);
       expect(mocks.job.queue.mock.calls).toEqual([]);
     });
+
+    it('should restore Shared Library assets of the other member', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set(['asset1']));
+      mocks.sharedLibrary.getOwners.mockResolvedValue([{ id: 'asset1', ownerId: 'owner-id' }]);
+      mocks.trash.restoreAll.mockResolvedValue(1);
+
+      await sut.restoreAssets(authStub.user1, { ids: ['asset1'] });
+
+      expect(mocks.trash.restoreAll).toHaveBeenCalledWith(['asset1']);
+      expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_asset_restore', 'owner-id', ['asset1']);
+      expect(mocks.notification.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('restore', () => {

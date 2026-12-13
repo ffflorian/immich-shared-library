@@ -145,6 +145,7 @@ describe(TimelineService.name, () => {
         id: [],
         visibility: [],
         isFavorite: [],
+        isShared: [],
         isImage: [],
         isTrashed: [],
         livePhotoVideoId: [],

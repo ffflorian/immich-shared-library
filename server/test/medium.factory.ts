@@ -56,6 +56,7 @@ import { PersonRepository } from 'src/repositories/person.repository.js';
 import { PluginRepository } from 'src/repositories/plugin.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
+import { SharedLibraryRepository } from 'src/repositories/shared-library.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
@@ -65,6 +66,7 @@ import { SyncRepository } from 'src/repositories/sync.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { TagRepository } from 'src/repositories/tag.repository.js';
 import { TelemetryRepository } from 'src/repositories/telemetry.repository.js';
+import { TrashRepository } from 'src/repositories/trash.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { VersionHistoryRepository } from 'src/repositories/version-history.repository.js';
 import { ViewRepository } from 'src/repositories/view-repository.js';
@@ -537,10 +539,12 @@ const newRealRepository = <T extends BaseServiceDeps[number]>(key: T, db: Kysely
     case SessionRepository:
     case SharedLinkRepository:
     case SharedLinkAssetRepository:
+    case SharedLibraryRepository:
     case StackRepository:
     case SyncRepository:
     case SyncCheckpointRepository:
     case SystemMetadataRepository:
+    case TrashRepository:
     case UserRepository:
     case VersionHistoryRepository:
     case ViewRepository:
@@ -607,6 +611,7 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     case PasskeyRepository:
     case PersonRepository:
     case SessionRepository:
+    case SharedLibraryRepository:
     case SyncRepository:
     case SyncCheckpointRepository:
     case SystemMetadataRepository:

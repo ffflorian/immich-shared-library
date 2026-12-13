@@ -13,6 +13,7 @@ import { SystemMetadataRepository } from 'src/repositories/system-metadata.repos
 import { DB } from 'src/schema/index.js';
 import { GeodataPlacesTable } from 'src/schema/tables/geodata-places.table.js';
 import { NaturalEarthCountriesTable } from 'src/schema/tables/natural-earth-countries.table.js';
+import { sharedLibraryScopeFor, withSharedLibraryScope } from 'src/utils/shared-library.js';
 
 export interface MapMarkerSearchOptions {
   isArchived?: boolean;
@@ -110,7 +111,7 @@ export class MapRepository {
         const expression: Expression<SqlBool>[] = [];
 
         if (ownerIds.length > 0) {
-          expression.push(eb('ownerId', 'in', ownerIds));
+          expression.push(withSharedLibraryScope(ownerIds, sharedLibraryScopeFor(ownerIds, authUserId), eb));
         }
 
         if (albumIds.length > 0) {

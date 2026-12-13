@@ -10,7 +10,7 @@ The fork never sends pull requests, issues or discussions to `immich-app/immich`
 |---|---|
 | `origin` | `ffflorian/immich-shared-library` (this fork) |
 | `upstream` | `immich-app/immich`, fetch only (push is disabled locally) |
-| `shared-library` | The feature branch, based on an upstream **release tag** (currently `v3.4.2`) |
+| `shared-library` | The feature branch and the repo's **default branch**, based on an upstream **release tag** (currently `v3.4.2`) |
 | `main` | Left as it was when forked; not used for releases |
 
 Never base the fork on upstream `main`. A build from `main` migrates the database to an unreleased version, and switching back to a stable upstream release would no longer be possible.
@@ -58,5 +58,23 @@ immich-server:
 | `AGENTS.md` | Fork rules (no upstream PRs, keep the database upstream-compatible) |
 | `server/Dockerfile` | `BUILD_REPOSITORY` build argument (default `immich-app/immich`), so the fork's image links to the fork's source |
 | `.github/workflows/fork-shared-library.yml` | New, fork-only CI and image build |
+| `server/src/**/shared-library.*` | New: Shared Library service, repository, controller, DTOs and SQL helpers |
+| `server/src/utils/access.ts`, `server/src/repositories/access.repository.ts` | Shared Library access for viewing, editing, albums and faces |
+| `server/src/repositories/{asset,search,map,trash}.repository.ts`, `server/src/utils/database.ts` | Owner-scoped queries also include the other member's shared assets |
+| `server/src/services/{asset,trash,stack,search,timeline,base}.service.ts` | Trash rules, owner-only changes, owner notifications, `isShared` in responses |
+| `server/src/dtos/{asset-response,time-bucket}.dto.ts` | Optional `isShared` field and `library` timeline filter |
+| `server/src/enum.ts`, `server/src/types.ts`, `server/src/constants.ts` | System metadata key `ffflorian.shared-library` and the API tag |
 
-Upstream's own workflows are disabled in the GitHub Actions settings rather than deleted, so rebases don't conflict.
+## Upstream workflows
+
+Upstream's workflow files stay in the repo unchanged, so rebases don't conflict. All of them are **disabled** in the GitHub Actions settings; only "Fork - Shared Library" is active.
+
+After a rebase onto a new upstream release, check for new upstream workflows and disable them too:
+
+```sh
+gh api repos/ffflorian/immich-shared-library/actions/workflows \
+  --jq '.workflows[] | select(.state == "active") | .path'
+gh workflow disable <name> -R ffflorian/immich-shared-library
+```
+
+Most upstream workflows fail without Immich's secrets. Some `pull_request_target` workflows (such as `auto-close.yml`) would act on the fork's pull requests.

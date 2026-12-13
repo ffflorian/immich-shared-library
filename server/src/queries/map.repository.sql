@@ -37,14 +37,50 @@ where
   "asset"."deletedAt" is null
   and "asset"."visibility" = $1
   and (
-    "ownerId" in ($2)
+    (
+      "asset"."ownerId" = any ($2::uuid[])
+      or (
+        "asset"."ownerId" != $3
+        and (
+          "asset"."visibility" != $4
+          and "asset"."status" != $5
+          and exists (
+            select
+              1 as "exists"
+            from
+              "asset_metadata"
+            where
+              "asset_metadata"."assetId" = "asset"."id"
+              and "asset_metadata"."key" = $6
+          )
+          and exists (
+            select
+              1 as "exists"
+            from
+              "system_metadata"
+            where
+              "system_metadata"."key" = $7
+              and system_metadata.value -> 'userIds' @> jsonb_build_array($8::text, asset."ownerId"::text)
+          )
+          and exists (
+            select
+              1 as "exists"
+            from
+              "user" as "shared_library_owner"
+            where
+              "shared_library_owner"."id" = "asset"."ownerId"
+              and "shared_library_owner"."deletedAt" is null
+          )
+        )
+      )
+    )
     or exists (
       select
       from
         "album_asset"
       where
         "asset"."id" = "album_asset"."assetId"
-        and "album_asset"."albumId" in ($3)
+        and "album_asset"."albumId" in ($9)
     )
   )
 order by

@@ -544,6 +544,8 @@ export type MemoriesState = {
 };
 export type MediaLocation = { location: string };
 
+export type SharedLibraryMembers = { userIds: string[]; previousUserIds?: string[] };
+
 export interface SystemMetadata extends Record<SystemMetadataKey, Record<string, any>> {
   [SystemMetadataKey.AdminOnboarding]: { isOnboarded: boolean };
   [SystemMetadataKey.FacialRecognitionState]: { lastRun?: string };
@@ -556,6 +558,7 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
   [SystemMetadataKey.VersionCheckState]: VersionCheckMetadata;
   [SystemMetadataKey.MemoriesState]: MemoriesState;
   [SystemMetadataKey.IntegrityChecksumCheckpoint]: { date?: string };
+  [SystemMetadataKey.SharedLibrary]: SharedLibraryMembers;
 }
 
 export type UserPreferences = {

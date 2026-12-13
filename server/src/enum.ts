@@ -392,6 +392,7 @@ export enum SystemMetadataKey {
   VersionCheckState = 'version-check-state',
   License = 'license',
   IntegrityChecksumCheckpoint = 'integrity-checksum-checkpoint',
+  SharedLibrary = 'ffflorian.shared-library',
 }
 
 export enum UserMetadataKey {
@@ -1291,6 +1292,7 @@ export enum ApiTag {
   Search = 'Search',
   Server = 'Server',
   Sessions = 'Sessions',
+  SharedLibrary = 'Shared Library',
   SharedLinks = 'Shared links',
   Stacks = 'Stacks',
   Sync = 'Sync',

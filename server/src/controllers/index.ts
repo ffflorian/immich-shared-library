@@ -32,6 +32,7 @@ import { QueueController } from 'src/controllers/queue.controller.js';
 import { SearchController } from 'src/controllers/search.controller.js';
 import { ServerController } from 'src/controllers/server.controller.js';
 import { SessionController } from 'src/controllers/session.controller.js';
+import { SharedLibraryAdminController, SharedLibraryController } from 'src/controllers/shared-library.controller.js';
 import { SharedLinkController } from 'src/controllers/shared-link.controller.js';
 import { StackController } from 'src/controllers/stack.controller.js';
 import { SyncController } from 'src/controllers/sync.controller.js';
@@ -74,6 +75,8 @@ export const controllers = [
   NotificationAdminController,
   OAuthController,
   PartnerController,
+  SharedLibraryAdminController,
+  SharedLibraryController,
   PasskeyController,
   PersonController,
   PluginController,

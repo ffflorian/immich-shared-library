@@ -50,7 +50,10 @@ describe(AssetService.name, () => {
       const auth = AuthFactory.create();
       mocks.asset.getStatistics.mockResolvedValue(stats);
       await expect(sut.getStatistics(auth, { visibility: AssetVisibility.Timeline })).resolves.toEqual(statResponse);
-      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(auth.user.id, { visibility: AssetVisibility.Timeline });
+      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(auth.user.id, {
+        visibility: AssetVisibility.Timeline,
+        withSharedLibrary: true,
+      });
     });
 
     it('should get the statistics for a user for archived assets', async () => {
@@ -59,6 +62,7 @@ describe(AssetService.name, () => {
       await expect(sut.getStatistics(auth, { visibility: AssetVisibility.Archive })).resolves.toEqual(statResponse);
       expect(mocks.asset.getStatistics).toHaveBeenCalledWith(auth.user.id, {
         visibility: AssetVisibility.Archive,
+        withSharedLibrary: true,
       });
     });
 
@@ -66,14 +70,17 @@ describe(AssetService.name, () => {
       const auth = AuthFactory.create();
       mocks.asset.getStatistics.mockResolvedValue(stats);
       await expect(sut.getStatistics(auth, { isFavorite: true })).resolves.toEqual(statResponse);
-      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(auth.user.id, { isFavorite: true });
+      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(auth.user.id, {
+        isFavorite: true,
+        withSharedLibrary: true,
+      });
     });
 
     it('should get the statistics for a user for all assets', async () => {
       const auth = AuthFactory.create();
       mocks.asset.getStatistics.mockResolvedValue(stats);
       await expect(sut.getStatistics(auth, {})).resolves.toEqual(statResponse);
-      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(auth.user.id, {});
+      expect(mocks.asset.getStatistics).toHaveBeenCalledWith(auth.user.id, { withSharedLibrary: true });
     });
   });
 
@@ -319,6 +326,7 @@ describe(AssetService.name, () => {
       const stillAsset = AssetFactory.create();
       mocks.access.asset.checkOwnerAccess
         .mockResolvedValueOnce(new Set([stillAsset.id]))
+        .mockResolvedValueOnce(new Set([stillAsset.id]))
         .mockResolvedValueOnce(new Set([motionAsset.id]))
         .mockResolvedValue(new Set([stillAsset.id]));
       mocks.asset.getById.mockResolvedValueOnce(getForAsset(motionAsset));
@@ -384,6 +392,35 @@ describe(AssetService.name, () => {
   });
 
   describe('updateAll', () => {
+    it('should let the other Shared Library member mark assets as favorite', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set(['asset-1']));
+      mocks.asset.getByIds.mockResolvedValue([]);
+
+      await sut.updateAll(authStub.user1, { ids: ['asset-1'], isFavorite: true });
+
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith(['asset-1'], { isFavorite: true });
+    });
+
+    it('should not let the other Shared Library member move assets to the locked folder', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set(['asset-1']));
+
+      await expect(
+        sut.updateAll(authStub.user1, { ids: ['asset-1'], visibility: AssetVisibility.Locked }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+    });
+
+    it('should remove assets from the Shared Library when the owner locks them', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1']));
+      mocks.asset.getByIds.mockResolvedValue([]);
+
+      await sut.updateAll(authStub.user1, { ids: ['asset-1'], visibility: AssetVisibility.Locked });
+
+      expect(mocks.sharedLibrary.unshare).toHaveBeenCalledWith(['asset-1']);
+    });
+
     it('should require asset write access for all ids', async () => {
       const auth = AuthFactory.create();
       await expect(sut.updateAll(auth, { ids: ['asset-1'] })).rejects.toBeInstanceOf(BadRequestException);
@@ -501,6 +538,14 @@ describe(AssetService.name, () => {
   });
 
   describe('deleteAll', () => {
+    it('should not trash assets that are neither owned nor in the Shared Library', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set());
+
+      await expect(sut.deleteAll(authStub.user1, { ids: ['asset1'] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+    });
+
     it('should require asset delete access for all ids', async () => {
       await expect(
         sut.deleteAll(authStub.user1, {
@@ -530,6 +575,47 @@ describe(AssetService.name, () => {
         status: AssetStatus.Trashed,
       });
       expect(mocks.job.queue.mock.calls).toEqual([]);
+    });
+
+    it('should move Shared Library assets of the other member to the trash and notify the owner', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset1']));
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set(['asset2']));
+      mocks.sharedLibrary.getOwners.mockResolvedValue([{ id: 'asset2', ownerId: 'owner-id' }]);
+      mocks.notification.create.mockResolvedValue({
+        id: 'notification-id',
+        createdAt: new Date(),
+        level: 'info',
+        type: 'Custom',
+        title: 'Moved to the trash',
+        description: null,
+        data: null,
+        readAt: null,
+      } as any);
+
+      await sut.deleteAll(authStub.user1, { ids: ['asset1', 'asset2'] });
+
+      expect(mocks.access.sharedLibrary.checkAssetAccess).toHaveBeenCalledWith('user-id', new Set(['asset2']));
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith(['asset1', 'asset2'], {
+        deletedAt: expect.any(Date),
+        status: AssetStatus.Trashed,
+      });
+      expect(mocks.notification.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'owner-id',
+          data: JSON.stringify({ link: '/trash', assetIds: ['asset2'] }),
+        }),
+      );
+      expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_asset_trash', 'owner-id', ['asset2']);
+    });
+
+    it('should not allow permanently deleting Shared Library assets of the other member', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set(['asset1']));
+
+      await expect(sut.deleteAll(authStub.user1, { ids: ['asset1'], force: true })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
     });
   });
 
@@ -761,6 +847,20 @@ describe(AssetService.name, () => {
   });
 
   describe('upsertMetadata', () => {
+    it('should not allow writing the reserved Shared Library key', async () => {
+      await expect(
+        sut.upsertMetadata(authStub.admin, 'asset-1', { items: [{ key: 'ffflorian.shared-library', value: {} }] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.asset.upsertMetadata).not.toHaveBeenCalled();
+    });
+
+    it('should not allow deleting the reserved Shared Library key', async () => {
+      await expect(
+        sut.deleteMetadataByKey(authStub.admin, 'asset-1', 'ffflorian.shared-library'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.asset.deleteMetadataByKey).not.toHaveBeenCalled();
+    });
+
     it('should throw a bad request exception if duplicate keys are sent', async () => {
       const asset = AssetFactory.create();
       const items = [

@@ -54,6 +54,12 @@ import {
   withTagId,
   withTags,
 } from 'src/utils/database.js';
+import {
+  SharedLibraryScope,
+  isVisibleFavorite,
+  isVisibleInSharedLibrary,
+  withSharedLibraryScope,
+} from 'src/utils/shared-library.js';
 
 export type AssetStats = Record<AssetType, number>;
 
@@ -68,6 +74,7 @@ interface AssetStatsOptions {
   isFavorite?: boolean;
   isTrashed?: boolean;
   visibility?: AssetVisibility;
+  withSharedLibrary?: boolean;
 }
 
 interface LivePhotoSearchOptions {
@@ -98,6 +105,7 @@ interface AssetBuilderOptions {
 export interface TimeBucketOptions extends AssetBuilderOptions {
   order?: AssetOrder;
   orderBy?: AssetOrderBy;
+  sharedLibrary?: SharedLibraryScope;
 }
 
 export interface TimeBucketItem {
@@ -707,14 +715,17 @@ export class AssetRepository {
       .executeTakeFirst();
   }
 
-  getStatistics(ownerId: string, { visibility, isFavorite, isTrashed }: AssetStatsOptions): Promise<AssetStats> {
+  getStatistics(
+    ownerId: string,
+    { visibility, isFavorite, isTrashed, withSharedLibrary }: AssetStatsOptions,
+  ): Promise<AssetStats> {
     return this.db
       .selectFrom('asset')
       .select((eb) => eb.fn.countAll<number>().filterWhere('type', '=', AssetType.Audio).as(AssetType.Audio))
       .select((eb) => eb.fn.countAll<number>().filterWhere('type', '=', AssetType.Image).as(AssetType.Image))
       .select((eb) => eb.fn.countAll<number>().filterWhere('type', '=', AssetType.Video).as(AssetType.Video))
       .select((eb) => eb.fn.countAll<number>().filterWhere('type', '=', AssetType.Other).as(AssetType.Other))
-      .where('ownerId', '=', asUuid(ownerId))
+      .where((eb) => withSharedLibraryScope([ownerId], withSharedLibrary ? { viewerId: ownerId } : undefined, eb))
       .$if(visibility === undefined, withDefaultVisibility)
       .$if(!!visibility, (qb) => qb.where('asset.visibility', '=', visibility!))
       .$if(isFavorite !== undefined, (qb) => qb.where('isFavorite', '=', isFavorite!))
@@ -790,7 +801,7 @@ export class AssetRepository {
           .$if(!!options.userIds, (qb) =>
             qb.where((eb) => {
               // TODO this should become a shared `hasAccess` style helper once implement sharing in more places
-              const isOwner = eb('asset.ownerId', '=', anyUuid(options.userIds!));
+              const isOwner = withSharedLibraryScope(options.userIds!, options.sharedLibrary, eb);
               return options.personId ? eb.or([isOwner, inSharedAlbum(auth.user.id, 'asset.id')]) : isOwner;
             }),
           )
@@ -824,7 +835,8 @@ export class AssetRepository {
             'asset.duration',
             'asset.id',
             'asset.visibility',
-            sql`asset."isFavorite" and asset."ownerId" = ${auth.user.id}`.as('isFavorite'),
+            sql<boolean>`${isVisibleFavorite(auth.user.id)}`.as('isFavorite'),
+            sql<boolean>`${isVisibleInSharedLibrary(auth.user.id)}`.as('isShared'),
             sql`asset.type = 'IMAGE'`.as('isImage'),
             sql`asset."deletedAt" is not null`.as('isTrashed'),
             'asset.livePhotoVideoId',
@@ -887,7 +899,7 @@ export class AssetRepository {
           .$if(!!options.personId, (qb) => hasPeople(qb, [options.personId!]))
           .$if(!!options.userIds, (qb) =>
             qb.where((eb) => {
-              const isOwner = eb('asset.ownerId', '=', anyUuid(options.userIds!));
+              const isOwner = withSharedLibraryScope(options.userIds!, options.sharedLibrary, eb);
               return options.personId ? eb.or([isOwner, inSharedAlbum(auth.user.id, 'asset.id')]) : isOwner;
             }),
           )
@@ -941,6 +953,7 @@ export class AssetRepository {
             eb.fn.coalesce(eb.fn('array_agg', ['id']), sql.lit('{}')).as('id'),
             eb.fn.coalesce(eb.fn('array_agg', ['visibility']), sql.lit('{}')).as('visibility'),
             eb.fn.coalesce(eb.fn('array_agg', ['isFavorite']), sql.lit('{}')).as('isFavorite'),
+            eb.fn.coalesce(eb.fn('array_agg', ['isShared']), sql.lit('{}')).as('isShared'),
             eb.fn.coalesce(eb.fn('array_agg', ['isImage']), sql.lit('{}')).as('isImage'),
             // TODO: isTrashed is redundant as it will always be all true or false depending on the options
             eb.fn.coalesce(eb.fn('array_agg', ['isTrashed']), sql.lit('{}')).as('isTrashed'),
@@ -993,7 +1006,7 @@ export class AssetRepository {
       .distinctOn('asset_exif.city')
       .select(['assetId as data', 'asset_exif.city as value'])
       .$narrowType<{ value: NotNull }>()
-      .where('ownerId', '=', asUuid(ownerId))
+      .where((eb) => withSharedLibraryScope([ownerId], { viewerId: ownerId }, eb))
       .where('visibility', '=', AssetVisibility.Timeline)
       .where('type', '=', AssetType.Image)
       .where('deletedAt', 'is', null)
@@ -1008,7 +1021,7 @@ export class AssetRepository {
     const items = await this.db
       .selectFrom('asset')
       .select(['id as data', 'createdAt as value'])
-      .where('ownerId', '=', asUuid(ownerId))
+      .where((eb) => withSharedLibraryScope([ownerId], { viewerId: ownerId }, eb))
       .where('asset.visibility', '=', AssetVisibility.Timeline)
       .where('type', '=', AssetType.Image)
       .where('deletedAt', 'is', null)

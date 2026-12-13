@@ -562,6 +562,18 @@ export type TestEmailResponseDto = {
     /** Email message ID */
     messageId: string;
 };
+export type SharedLibraryAdminResponseDto = {
+    /** Number of album entries that contain the other member's shared assets */
+    albumEntryCount: number;
+    /** Number of assets in the Shared Library */
+    sharedAssetCount: number;
+    /** Members of the Shared Library */
+    users: UserResponseDto[];
+};
+export type SharedLibraryAdminUpdateDto = {
+    /** Members of the Shared Library; an empty list turns it off */
+    userIds: string[];
+};
 export type UserLicense = {
     /** Activation date */
     activatedAt: string;
@@ -1331,6 +1343,8 @@ export type AssetResponseDto = {
     isFavorite: boolean;
     /** Is offline */
     isOffline: boolean;
+    /** Is in the Shared Library */
+    isShared?: boolean;
     /** Is trashed */
     isTrashed: boolean;
     /** Library ID */
@@ -3053,6 +3067,12 @@ export type SessionUpdateDto = {
     /** Reset pending sync state */
     isPendingSyncReset?: boolean;
 };
+export type SharedLibraryResponseDto = {
+    /** Whether the current user is a member of an active Shared Library */
+    isEnabled: boolean;
+    /** The other member of the Shared Library */
+    partner?: UserResponseDto;
+};
 export type SharedLinkResponseDto = {
     album?: AlbumResponseDto;
     /** Allow downloads */
@@ -3239,6 +3259,8 @@ export type TimeBucketAssetResponseDto = {
     isFavorite: boolean[];
     /** Array indicating whether each asset is an image (false for videos) */
     isImage: boolean[];
+    /** Array indicating whether each asset is in the Shared Library */
+    isShared?: boolean[];
     /** Array indicating whether each asset is in the trash */
     isTrashed: boolean[];
     /** Array of latitude coordinates extracted from EXIF GPS data */
@@ -4279,6 +4301,32 @@ export function sendTestEmailAdmin({ adminConfigSmtpDto }: {
         ...opts,
         method: "POST",
         body: adminConfigSmtpDto
+    })));
+}
+/**
+ * Retrieve the Shared Library configuration
+ */
+export function getSharedLibraryConfig(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SharedLibraryAdminResponseDto;
+    }>("/admin/shared-library", {
+        ...opts
+    }));
+}
+/**
+ * Update the Shared Library configuration
+ */
+export function updateSharedLibraryConfig({ sharedLibraryAdminUpdateDto }: {
+    sharedLibraryAdminUpdateDto: SharedLibraryAdminUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SharedLibraryAdminResponseDto;
+    }>("/admin/shared-library", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: sharedLibraryAdminUpdateDto
     })));
 }
 /**
@@ -7169,6 +7217,41 @@ export function lockSession({ id }: {
     }));
 }
 /**
+ * Retrieve the Shared Library
+ */
+export function getSharedLibrary(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SharedLibraryResponseDto;
+    }>("/shared-library", {
+        ...opts
+    }));
+}
+/**
+ * Remove assets from the Shared Library
+ */
+export function removeSharedLibraryAssets({ bulkIdsDto }: {
+    bulkIdsDto: BulkIdsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/shared-library/assets", oazapfts.json({
+        ...opts,
+        method: "DELETE",
+        body: bulkIdsDto
+    })));
+}
+/**
+ * Add assets to the Shared Library
+ */
+export function addSharedLibraryAssets({ bulkIdsDto }: {
+    bulkIdsDto: BulkIdsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/shared-library/assets", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: bulkIdsDto
+    })));
+}
+/**
  * Retrieve all shared links
  */
 export function getAllSharedLinks({ albumId, id }: {
@@ -7674,12 +7757,13 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBucket({ albumId, bbox, isFavorite, isTrashed, key, library, order, orderBy, personId, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     bbox?: string;
     isFavorite?: boolean;
     isTrashed?: boolean;
     key?: string;
+    library?: SharedLibraryFilter;
     order?: AssetOrder;
     orderBy?: AssetOrderBy;
     personId?: string;
@@ -7701,6 +7785,7 @@ export function getTimeBucket({ albumId, bbox, isFavorite, isTrashed, key, order
         isFavorite,
         isTrashed,
         key,
+        library,
         order,
         orderBy,
         personId,
@@ -7719,12 +7804,13 @@ export function getTimeBucket({ albumId, bbox, isFavorite, isTrashed, key, order
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBuckets({ albumId, bbox, isFavorite, isTrashed, key, library, order, orderBy, personId, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     bbox?: string;
     isFavorite?: boolean;
     isTrashed?: boolean;
     key?: string;
+    library?: SharedLibraryFilter;
     order?: AssetOrder;
     orderBy?: AssetOrderBy;
     personId?: string;
@@ -7745,6 +7831,7 @@ export function getTimeBuckets({ albumId, bbox, isFavorite, isTrashed, key, orde
         isFavorite,
         isTrashed,
         key,
+        library,
         order,
         orderBy,
         personId,
@@ -8816,6 +8903,11 @@ export enum SyncRequestType {
     AssetFacesV2 = "AssetFacesV2",
     AssetFacesV3 = "AssetFacesV3",
     UserMetadataV1 = "UserMetadataV1"
+}
+export enum SharedLibraryFilter {
+    Both = "both",
+    Personal = "personal",
+    Shared = "shared"
 }
 export enum AssetOrderBy {
     TakenAt = "takenAt",

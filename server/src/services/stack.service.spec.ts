@@ -50,6 +50,20 @@ describe(StackService.name, () => {
       expect(mocks.stack.create).not.toHaveBeenCalled();
     });
 
+    it('should not stack Shared Library assets of the other member', async () => {
+      const auth = AuthFactory.create();
+      const [primaryAsset, asset] = [AssetFactory.create(), AssetFactory.create()];
+      mocks.access.asset.checkOwnerAccess
+        .mockResolvedValueOnce(new Set([primaryAsset.id]))
+        .mockResolvedValueOnce(new Set([primaryAsset.id]));
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set([asset.id]));
+
+      await expect(sut.create(auth, { assetIds: [primaryAsset.id, asset.id] })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(mocks.stack.create).not.toHaveBeenCalled();
+    });
+
     it('should create a stack', async () => {
       const auth = AuthFactory.create();
       const [primaryAsset, asset] = [AssetFactory.from().exif().build(), AssetFactory.from().exif().build()];

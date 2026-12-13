@@ -26,7 +26,7 @@ export class TimelineService extends BaseService {
   }
 
   private async buildTimeBucketOptions(auth: AuthDto, dto: TimeBucketDto): Promise<TimeBucketOptions> {
-    const { userId, ...options } = dto;
+    const { userId, library, ...options } = dto;
     let userIds: string[] | undefined;
 
     if (userId) {
@@ -41,7 +41,10 @@ export class TimelineService extends BaseService {
       }
     }
 
-    return { ...options, userIds };
+    const sharedLibrary =
+      userIds?.includes(auth.user.id) && !dto.albumId ? { viewerId: auth.user.id, filter: library } : undefined;
+
+    return { ...options, userIds, sharedLibrary };
   }
 
   private async timeBucketChecks(auth: AuthDto, dto: TimeBucketDto) {

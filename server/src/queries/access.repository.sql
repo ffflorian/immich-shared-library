@@ -338,6 +338,92 @@ where
   "session"."id" in ($1)
   and "session"."userId" = $2
 
+-- AccessRepository.sharedLibrary.checkAssetAccess
+select
+  "asset"."id"
+from
+  "asset"
+where
+  "asset"."id" in ($1)
+  and (
+    "asset"."ownerId" != $2
+    and (
+      "asset"."visibility" != $3
+      and "asset"."status" != $4
+      and exists (
+        select
+          1 as "exists"
+        from
+          "asset_metadata"
+        where
+          "asset_metadata"."assetId" = "asset"."id"
+          and "asset_metadata"."key" = $5
+      )
+      and exists (
+        select
+          1 as "exists"
+        from
+          "system_metadata"
+        where
+          "system_metadata"."key" = $6
+          and system_metadata.value -> 'userIds' @> jsonb_build_array($7::text, asset."ownerId"::text)
+      )
+      and exists (
+        select
+          1 as "exists"
+        from
+          "user" as "shared_library_owner"
+        where
+          "shared_library_owner"."id" = "asset"."ownerId"
+          and "shared_library_owner"."deletedAt" is null
+      )
+    )
+  )
+
+-- AccessRepository.sharedLibrary.checkFaceAccess
+select
+  "asset_face"."id"
+from
+  "asset_face"
+  inner join "asset" on "asset"."id" = "asset_face"."assetId"
+  and "asset"."deletedAt" is null
+where
+  "asset_face"."id" in ($1)
+  and (
+    "asset"."ownerId" != $2
+    and (
+      "asset"."visibility" != $3
+      and "asset"."status" != $4
+      and exists (
+        select
+          1 as "exists"
+        from
+          "asset_metadata"
+        where
+          "asset_metadata"."assetId" = "asset"."id"
+          and "asset_metadata"."key" = $5
+      )
+      and exists (
+        select
+          1 as "exists"
+        from
+          "system_metadata"
+        where
+          "system_metadata"."key" = $6
+          and system_metadata.value -> 'userIds' @> jsonb_build_array($7::text, asset."ownerId"::text)
+      )
+      and exists (
+        select
+          1 as "exists"
+        from
+          "user" as "shared_library_owner"
+        where
+          "shared_library_owner"."id" = "asset"."ownerId"
+          and "shared_library_owner"."deletedAt" is null
+      )
+    )
+  )
+
 -- AccessRepository.stack.checkOwnerAccess
 select
   "stack"."id"

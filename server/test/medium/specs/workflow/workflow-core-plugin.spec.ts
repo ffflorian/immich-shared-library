@@ -12,6 +12,7 @@ import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PluginRepository } from 'src/repositories/plugin.repository.js';
+import { SharedLibraryRepository } from 'src/repositories/shared-library.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
@@ -38,6 +39,7 @@ class WorkflowTestContext extends MediumTestContext<typeof WorkflowExecutionServ
         DatabaseRepository,
         LoggingRepository,
         PluginRepository,
+        SharedLibraryRepository,
         StorageRepository,
         UserRepository,
         WorkflowRepository,

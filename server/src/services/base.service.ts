@@ -4,8 +4,11 @@ import sanitize from 'sanitize-filename';
 import { SALT_ROUNDS } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { UserAdmin } from 'src/database.js';
-import { mapLoginResponse } from 'src/dtos/auth.dto.js';
+import { AssetMapOptions } from 'src/dtos/asset-response.dto.js';
+import { AuthDto, mapLoginResponse } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
+import { mapNotification } from 'src/dtos/notification.dto.js';
+import { NotificationLevel, NotificationType, Permission } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -48,6 +51,7 @@ import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { ServerInfoRepository } from 'src/repositories/server-info.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
+import { SharedLibraryRepository } from 'src/repositories/shared-library.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
@@ -123,6 +127,7 @@ export const BASE_SERVICE_DEPENDENCIES = [
   SessionRepository,
   SharedLinkRepository,
   SharedLinkAssetRepository,
+  SharedLibraryRepository,
   StackRepository,
   StorageRepository,
   SyncRepository,
@@ -189,6 +194,7 @@ export class BaseService {
     protected sessionRepository: SessionRepository,
     protected sharedLinkRepository: SharedLinkRepository,
     protected sharedLinkAssetRepository: SharedLinkAssetRepository,
+    protected sharedLibraryRepository: SharedLibraryRepository,
     protected stackRepository: StackRepository,
     protected storageRepository: StorageRepository,
     protected syncRepository: SyncRepository,
@@ -264,6 +270,7 @@ export class BaseService {
       ctx.sessionRepository,
       ctx.sharedLinkRepository,
       ctx.sharedLinkAssetRepository,
+      ctx.sharedLibraryRepository,
       ctx.stackRepository,
       ctx.storageRepository,
       ctx.syncRepository,
@@ -383,5 +390,66 @@ export class BaseService {
     });
 
     return mapLoginResponse(user, token);
+  }
+
+  protected async getAssetMapOptions(auth: AuthDto, assets: { id: string }[]): Promise<AssetMapOptions> {
+    const sharedLibraryAssetIds = await this.sharedLibraryRepository.getVisibleAssetIds(
+      auth.user.id,
+      assets.map(({ id }) => id),
+    );
+    return { auth, sharedLibraryAssetIds };
+  }
+
+  protected async requireTrashAccess(auth: AuthDto, ids: string[], { force }: { force?: boolean } = {}) {
+    const requested = new Set(ids);
+    const owned = await this.checkAccess({ auth, permission: Permission.AssetDelete, ids: requested });
+    const others = requested.difference(owned);
+    if (others.size === 0) {
+      return [];
+    }
+
+    if (force) {
+      throw new BadRequestException('Only the owner can permanently delete an asset');
+    }
+
+    const shared = await this.accessRepository.sharedLibrary.checkAssetAccess(auth.user.id, others);
+    if (shared.size !== others.size) {
+      throw new BadRequestException(`Not found or no ${Permission.AssetDelete} access`);
+    }
+
+    return this.sharedLibraryRepository.getOwners([...shared]);
+  }
+
+  protected async notifySharedLibraryOwners(
+    auth: AuthDto,
+    assets: { id: string; ownerId: string }[],
+    action: 'trash' | 'restore',
+  ) {
+    const assetIdsByOwner = new Map<string, string[]>();
+    for (const { id, ownerId } of assets) {
+      assetIdsByOwner.set(ownerId, [...(assetIdsByOwner.get(ownerId) ?? []), id]);
+    }
+
+    for (const [ownerId, assetIds] of assetIdsByOwner) {
+      this.websocketRepository.clientSend(
+        action === 'trash' ? 'on_asset_trash' : 'on_asset_restore',
+        ownerId,
+        assetIds,
+      );
+      if (action !== 'trash') {
+        continue;
+      }
+
+      const count = assetIds.length;
+      const item = await this.notificationRepository.create({
+        userId: ownerId,
+        type: NotificationType.Custom,
+        level: NotificationLevel.Info,
+        title: 'Moved to the trash',
+        description: `${auth.user.name} moved ${count} of your ${count === 1 ? 'photo' : 'photos'} from the Shared Library to the trash`,
+        data: JSON.stringify({ link: '/trash', assetIds }),
+      });
+      this.websocketRepository.clientSend('on_notification', ownerId, mapNotification(item));
+    }
   }
 }

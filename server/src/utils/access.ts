@@ -151,6 +151,12 @@ const checkSharedLinkAccess = async (
   }
 };
 
+const checkFaceAccess = async (access: AccessRepository, auth: AuthDto, ids: Set<string>) => {
+  const isOwner = await access.person.checkFaceOwnerAccess(auth.user.id, ids);
+  const isSharedLibrary = await access.sharedLibrary.checkFaceAccess(auth.user.id, ids.difference(isOwner));
+  return isOwner.union(isSharedLibrary);
+};
+
 const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRequest): Promise<Set<string>> => {
   const { auth, permission, ids } = request;
 
@@ -174,7 +180,11 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
         auth.user.id,
         ids.difference(isOwner).difference(isAlbum),
       );
-      return isOwner.union(isAlbum).union(isPartner);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(
+        auth.user.id,
+        ids.difference(isOwner).difference(isAlbum).difference(isPartner),
+      );
+      return isOwner.union(isAlbum).union(isPartner).union(isSharedLibrary);
     }
 
     case Permission.AssetShare: {
@@ -184,7 +194,11 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
         auth.user.id,
         ids.difference(isOwner).difference(isAlbum),
       );
-      return isOwner.union(isAlbum).union(isPartner);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(
+        auth.user.id,
+        ids.difference(isOwner).difference(isAlbum).difference(isPartner),
+      );
+      return isOwner.union(isAlbum).union(isPartner).union(isSharedLibrary);
     }
 
     case Permission.AssetFileDownload: {
@@ -198,7 +212,11 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
         auth.user.id,
         ids.difference(isOwner).difference(isAlbum),
       );
-      return isOwner.union(isAlbum).union(isPartner);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(
+        auth.user.id,
+        ids.difference(isOwner).difference(isAlbum).difference(isPartner),
+      );
+      return isOwner.union(isAlbum).union(isPartner).union(isSharedLibrary);
     }
 
     case Permission.AssetDownload: {
@@ -208,11 +226,17 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
         auth.user.id,
         ids.difference(isOwner).difference(isAlbum),
       );
-      return isOwner.union(isAlbum).union(isPartner);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(
+        auth.user.id,
+        ids.difference(isOwner).difference(isAlbum).difference(isPartner),
+      );
+      return isOwner.union(isAlbum).union(isPartner).union(isSharedLibrary);
     }
 
     case Permission.AssetUpdate: {
-      return await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isOwner = await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(auth.user.id, ids.difference(isOwner));
+      return isOwner.union(isSharedLibrary);
     }
 
     case Permission.AssetDelete: {
@@ -224,15 +248,21 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
     }
 
     case Permission.AssetEditGet: {
-      return await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isOwner = await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(auth.user.id, ids.difference(isOwner));
+      return isOwner.union(isSharedLibrary);
     }
 
     case Permission.AssetEditCreate: {
-      return await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isOwner = await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(auth.user.id, ids.difference(isOwner));
+      return isOwner.union(isSharedLibrary);
     }
 
     case Permission.AssetEditDelete: {
-      return await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isOwner = await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isSharedLibrary = await access.sharedLibrary.checkAssetAccess(auth.user.id, ids.difference(isOwner));
+      return isOwner.union(isSharedLibrary);
     }
 
     case Permission.AssetFileRead:
@@ -322,7 +352,7 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
     }
 
     case Permission.FaceDelete: {
-      return access.person.checkFaceOwnerAccess(auth.user.id, ids);
+      return checkFaceAccess(access, auth, ids);
     }
 
     case Permission.NotificationRead:
@@ -361,11 +391,11 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
     }
 
     case Permission.PersonCreate: {
-      return access.person.checkFaceOwnerAccess(auth.user.id, ids);
+      return checkFaceAccess(access, auth, ids);
     }
 
     case Permission.PersonReassign: {
-      return access.person.checkFaceOwnerAccess(auth.user.id, ids);
+      return checkFaceAccess(access, auth, ids);
     }
 
     case Permission.ClusterGroupAdmin: {

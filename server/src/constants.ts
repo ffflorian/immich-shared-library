@@ -191,6 +191,8 @@ export const endpointTags: Record<ApiTag, string> = {
     'Information about the current server deployment, including version and build information, available features, supported media types, and more.',
   [ApiTag.Sessions]:
     'A session represents an authenticated login session for a user. Sessions also appear in the web application as "Authorized devices".',
+  [ApiTag.SharedLibrary]:
+    'The Shared Library lets two users share selected assets with each other, like a shared library in Apple Photos.',
   [ApiTag.SharedLinks]:
     'A shared link is a public url that provides access to a specific album, asset, or collection of assets. A shared link can be protected with a password, include a specific slug, allow or disallow downloads, and optionally include an expiration date.',
   [ApiTag.Stacks]:
