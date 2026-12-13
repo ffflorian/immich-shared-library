@@ -153,7 +153,6 @@ jobs:
   image:
     name: Build and push server image
     needs: [server-unit, server-medium, web, i18n, open-api]
-    # Release tags, every push to the default branch, and manual runs
     if: ${{ github.repository == 'ffflorian/immich-shared-library' && (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/shared-library' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:

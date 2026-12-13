@@ -8,6 +8,9 @@ This repository is `ffflorian/immich-shared-library`, a privately hosted fork of
 - Never push to any remote other than `origin`.
 - The database must stay compatible with upstream: no migrations, no schema changes, no new keys in the system config JSON. Fork data lives under `ffflorian.*` keys in `system_metadata` and `asset_metadata`.
 - Upstream's feature freeze on sharing/asset ownership does not apply to this fork.
+- Every push to `shared-library` runs CI and, once the tests pass, publishes the image `ghcr.io/ffflorian/immich-server:v<version>-shared-library-<commit>`. Add `[ci skip]` to the commit message of docs-only commits.
+- Push over SSH (`git push origin`). The `gh` token lacks the `workflow` scope, so HTTPS pushes that touch `.github/workflows/` are rejected.
+- Weblate never translates fork-only strings. Every new fork key in `i18n/en.json` also gets a German translation in `i18n/de.json` (du, "Datei/Dateien" for items, Apple's terms "Geteilte Mediathek" / "Persönliche Mediathek"). Other locales and upstream keys stay untouched.
 
 Immich monorepo: `server/` (NestJS API + job workers), `web/` (SvelteKit SPA), `mobile/` (Flutter), `native/` (Rust core for mobile), `machine-learning/` (FastAPI + ONNX), `e2e/` (API + Playwright tests), `packages/` (`@immich/sdk`, `@immich/cli`, plugin SDK/core, release scripts), `open-api/`, `i18n/`, `docs/`. If a folder has its own `AGENTS.md`, read it before changing code there.
 
@@ -15,7 +18,7 @@ Immich monorepo: `server/` (NestJS API + job workers), `web/` (SvelteKit SPA), `
 
 - Run every build, lint, test and codegen task through mise: `mise //<dir>:<task>`, root tasks as `mise //:<task>`. `mise tasks ls --all` lists them.
 - Never hand-edit generated files: `open-api/immich-openapi-specs.json`, `packages/sdk/src/fetch-client.ts`, `mobile/generated/openapi/`, `server/src/queries/*.sql`, and Dart codegen (`*.g.dart`, `*.drift.dart`, `*.freezed.dart`, `router.gr.dart`, `lib/generated/`, `lib/platform/*.g.dart`).
-- Only edit `i18n/en.json`; the other locale files come from Weblate.
+- Only edit `i18n/en.json`; the other locale files come from Weblate (fork exception: see `i18n/de.json` above).
 - Do not add code comments. Make the code self-explanatory through naming and structure instead.
 - Commit messages are conventional commits.
 - Renaming or removing a docs page requires an entry in `docs/static/_redirects`.

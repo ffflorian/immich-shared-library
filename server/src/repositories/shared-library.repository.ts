@@ -9,8 +9,6 @@ import { SHARED_LIBRARY_ASSET_KEY, isVisibleInSharedLibrary } from 'src/utils/sh
 
 export type SharedLibraryAssetOwner = { id: string; ownerId: string };
 
-// An album entry whose asset owner is also a member of the album (e.g. a shared album both members use)
-// does not depend on the Shared Library, because the album itself grants access. Those entries are kept.
 const isOwnerNotAlbumMember = (eb: ExpressionBuilder<DB, 'album_asset'>) =>
   eb.not(
     eb.exists(

@@ -17,7 +17,7 @@ Everything is designed so that switching back to upstream Immich is always possi
 - **Follow the repo's `AGENTS.md`:**
   - run all tasks through mise
   - never hand-edit generated files
-  - put new strings in `i18n/en.json` only
+  - put new strings in `i18n/en.json`, plus a German translation in `i18n/de.json` (Weblate never translates fork-only strings)
   - no code comments
 - **Line references below are from upstream `main` (`4ffb74c5d`).** They may differ slightly in v3.4.2; the same code exists there.
 
@@ -97,7 +97,7 @@ The fork-specific file name means it never conflicts with upstream files. Every 
   - **`web`:** `mise run ci-unit` (format, type check, svelte-check, unit tests) and `mise run lint`
   - **`i18n`:** prettier on `i18n/`; fails if anything changes
   - **`open-api`:** regenerates the spec and the TypeScript SDK; fails if either changes
-- **`image` job** (only for tags and manual runs; needs all test jobs):
+- **`image` job** (release tags, every push to `shared-library`, and manual runs; needs all test jobs):
   - for tags, checks that the tag matches `v<server/package.json version>-shared-library.N`
   - buildx, then GHCR login with `GITHUB_TOKEN` (`packages: write`)
   - `docker/build-push-action` with `file: server/Dockerfile`, `context: .`, `platforms: linux/amd64`, and a `type=gha` cache
@@ -210,7 +210,7 @@ immich-server:
    - "Empty trash" says how many photos stay because they belong to the other person.
 7. **Library switcher:** "Both / Personal / Shared" in the timeline.
 8. **Notification:** clicking the `Custom` notification opens `data.link`.
-9. **Text:** add strings to `i18n/en.json` and run `mise //:i18n:format-fix`.
+9. **Text:** add strings to `i18n/en.json` and `i18n/de.json`, then run `mise //:i18n:format-fix`.
 
 ## Step 3: tests and docs
 
@@ -252,3 +252,5 @@ Done:
 1. **Library switcher:** a small pill with three icon buttons (Both, Personal, Shared) floating top-right next to the scrubber, replacing the text buttons that sat on top of the grid. When Personal or Shared is active, the pill shows its name. It is hidden while selecting.
 2. **Mixed selections:** "Move to Shared Library" and "Move to Personal Library" show up as soon as the selection holds at least one of the user's own items that can be moved, and move only those. The toast says how many items of the other member were skipped. Requests are sent in chunks of 1,000 IDs.
 3. **Joint albums:** moving a photo back to the Personal Library (or turning the feature off) no longer removes it from albums the photo's owner is a member of.
+4. **German translations:** all fork strings are translated in `i18n/de.json`.
+5. **CI images:** every push to `shared-library` publishes `v<version>-shared-library-<commit>` once the tests pass (previously only manual runs, as `shared-library-sha-<commit>`).

@@ -59,7 +59,6 @@ test('hides the move action when the selection has no own items to move', async 
 
 test('moves only own shared items of a mixed selection back to the Personal Library', async ({ api }) => {
   const actions = await setup(api);
-  // The upstream typing of showDialog resolves to never
   vi.spyOn(modalManager, 'showDialog').mockResolvedValue(true as never);
   const mine = factory.timelineAsset({ ownerId: me.id, isShared: true });
   assetMultiSelectManager.selectAssets([

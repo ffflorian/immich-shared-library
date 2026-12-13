@@ -118,7 +118,6 @@
     {/snippet}
   </Timeline>
   {#if sharedLibraryManager.isEnabled && !assetMultiSelectManager.selectionActive}
-    <!-- Desktop: keep clear of the 60px scrubber plus the layout padding -->
     <div class="pointer-events-none absolute inset-e-4 top-4 z-2 md:inset-e-19">
       <LibraryFilterSwitcher bind:value={library} />
     </div>

@@ -166,7 +166,6 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     $if: () => ownedAssets.every((asset) => asset.isVideo),
   };
 
-  // Mixed selections (e.g. a joint album) move only the user's own items, everything else is skipped
   const getSkippedOwnerIds = () =>
     assetMultiSelectManager.assets
       .filter((asset) => !sharedLibraryManager.isOwner(asset))
