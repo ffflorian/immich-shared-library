@@ -86,7 +86,7 @@ export class AssetService extends BaseService {
 
   async update(auth: AuthDto, id: string, dto: UpdateAssetDto): Promise<AssetResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: [id] });
-    await this.requireOwnerForRestrictedUpdate(auth, [id], dto);
+    await this.requireOwnerForRestrictedUpdate(auth, dto.livePhotoVideoId ? [id, dto.livePhotoVideoId] : [id], dto);
 
     const { description, dateTimeOriginal, latitude, longitude, rating, ...rest } = dto;
     const repos = { asset: this.assetRepository, event: this.eventRepository };

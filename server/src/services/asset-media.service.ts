@@ -154,6 +154,11 @@ export class AssetMediaService extends BaseService {
           }
         } else {
           await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: [dto.livePhotoVideoId] });
+          const ids = new Set([dto.livePhotoVideoId]);
+          const owned = await this.accessRepository.asset.checkOwnerAccess(auth.user.id, ids, false);
+          if (!owned.has(dto.livePhotoVideoId)) {
+            throw new BadRequestException(`Not found or no ${Permission.AssetUpdate} permission`);
+          }
         }
         await onBeforeLink(
           { asset: this.assetRepository, event: this.eventRepository },

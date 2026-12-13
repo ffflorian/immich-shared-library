@@ -326,7 +326,7 @@ describe(AssetService.name, () => {
       const stillAsset = AssetFactory.create();
       mocks.access.asset.checkOwnerAccess
         .mockResolvedValueOnce(new Set([stillAsset.id]))
-        .mockResolvedValueOnce(new Set([stillAsset.id]))
+        .mockResolvedValueOnce(new Set([stillAsset.id, motionAsset.id]))
         .mockResolvedValueOnce(new Set([motionAsset.id]))
         .mockResolvedValue(new Set([stillAsset.id]));
       mocks.asset.getById.mockResolvedValueOnce(getForAsset(motionAsset));
@@ -410,6 +410,16 @@ describe(AssetService.name, () => {
         sut.updateAll(authStub.user1, { ids: ['asset-1'], visibility: AssetVisibility.Locked }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+    });
+
+    it('should not link a live photo video of the other Shared Library member', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['still-id']));
+      mocks.access.sharedLibrary.checkAssetAccess.mockResolvedValue(new Set(['video-id']));
+
+      await expect(sut.update(authStub.user1, 'still-id', { livePhotoVideoId: 'video-id' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(mocks.asset.update).not.toHaveBeenCalled();
     });
 
     it('should remove assets from the Shared Library when the owner locks them', async () => {
