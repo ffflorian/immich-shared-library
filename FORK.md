@@ -30,7 +30,7 @@ The image's base version must be equal to or older than the version running in p
 2. The workflow `.github/workflows/fork-shared-library.yml` runs the tests, then builds `server/Dockerfile` for `linux/amd64` and pushes:
    - `ghcr.io/ffflorian/immich-server:vX.Y.Z-shared-library.N`
    - `ghcr.io/ffflorian/immich-server:shared-library-latest`
-3. A manual run (`workflow_dispatch`) pushes `shared-library-sha-<commit>` for testing.
+3. A manual run (`workflow_dispatch`) pushes `v<version>-shared-library-<commit>` (e.g. `v3.4.2-shared-library-4d3082a`) for testing.
 
 ## Hosting
 
