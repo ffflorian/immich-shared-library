@@ -10,7 +10,7 @@ The fork never sends pull requests, issues or discussions to `immich-app/immich`
 |---|---|
 | `origin` | `ffflorian/immich-shared-library` (this fork) |
 | `upstream` | `immich-app/immich`, fetch only (push is disabled locally) |
-| `shared-library` | The feature branch and the repo's **default branch**, based on an upstream **release tag** (currently `v3.4.2`) |
+| `shared-library` | The feature branch and the repo's **default branch**, based on an upstream **release tag** (currently `v3.4.3`) |
 | `main` | Left as it was when forked; not used for releases |
 
 Never base the fork on upstream `main`. A build from `main` migrates the database to an unreleased version, and switching back to a stable upstream release would no longer be possible.
@@ -18,7 +18,7 @@ Never base the fork on upstream `main`. A build from `main` migrates the databas
 ## Updating to a new upstream release
 
 1. `git fetch upstream tag vX.Y.Z --no-tags`
-2. Rebase `shared-library` onto `vX.Y.Z`.
+2. On a branch off `shared-library`, merge `vX.Y.Z` (`git merge --no-ff vX.Y.Z`) and open a pull request into `shared-library`. Don't rebase: rewritten history can't be merged through a pull request.
 3. Check the ownership checks in `server/src/utils/access.ts` and the owner-scoped queries for new places that need the Shared Library scope.
 4. Run the CI (push the branch), then tag a release.
 
@@ -30,7 +30,7 @@ The image's base version must be equal to or older than the version running in p
 2. The workflow `.github/workflows/fork-shared-library.yml` runs the tests, then builds `server/Dockerfile` for `linux/amd64` and pushes:
    - `ghcr.io/ffflorian/immich-server:vX.Y.Z-shared-library.N`
    - `ghcr.io/ffflorian/immich-server:shared-library-latest`
-3. Every push to `shared-library` (and every manual run) pushes `v<version>-shared-library-<commit>` (e.g. `v3.4.2-shared-library-4d3082a`) for testing, once all tests pass. Old test images can be deleted from the package settings on GitHub.
+3. Every push to `shared-library` (and every manual run) pushes `v<version>-shared-library-<commit>` (e.g. `v3.4.3-shared-library-4d3082a`) for testing, once all tests pass. Old test images can be deleted from the package settings on GitHub.
 
 ## Hosting
 
@@ -38,7 +38,7 @@ Only the server image differs from upstream. Postgres, Redis and machine learnin
 
 ```yaml
 immich-server:
-  image: ghcr.io/ffflorian/immich-server:v3.4.2-shared-library.1
+  image: ghcr.io/ffflorian/immich-server:v3.4.3-shared-library.1
 ```
 
 ## Switching back to upstream
@@ -80,9 +80,9 @@ These upstream medium tests sometimes fail because of row-ordering races; rerun 
 
 ## Upstream workflows
 
-Upstream's workflow files stay in the repo unchanged, so rebases don't conflict. All of them are **disabled** in the GitHub Actions settings; only "Fork - Shared Library" is active.
+Upstream's workflow files stay in the repo unchanged, so upstream merges don't conflict. All of them are **disabled** in the GitHub Actions settings; only "Fork - Shared Library" is active.
 
-After a rebase onto a new upstream release, check for new upstream workflows and disable them too:
+After merging a new upstream release, check for new upstream workflows and disable them too:
 
 ```sh
 gh api repos/ffflorian/immich-shared-library/actions/workflows \
