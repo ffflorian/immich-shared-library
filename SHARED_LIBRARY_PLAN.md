@@ -72,7 +72,7 @@ Still open: after the first image push, make the `immich-server` package public.
 - `main` stays as it was when forked.
 - `shared-library` holds the feature, based on tag `v3.4.3`.
 - For new upstream releases, merge the new tag into `shared-library` through a pull request.
-- Image tags: `v3.4.3-shared-library.N`. The base version must be equal to or older than the version running in production; it must never be ahead of it.
+- No release tags: every push to `shared-library` publishes an image tagged `v3.4.3-shared-library-<commit>`. The base version must be equal to or older than the version running in production; it must never be ahead of it.
 
 ### Never PR against upstream
 
@@ -90,18 +90,17 @@ Nearly all upstream workflows use Immich's own GitHub app token (`create-workflo
 
 The fork-specific file name means it never conflicts with upstream files. Every job only runs in `ffflorian/immich-shared-library`.
 
-- **Triggers:** push to `shared-library`, tags `v*-shared-library.*`, pull requests into `shared-library`, and manual runs (`workflow_dispatch`).
+- **Triggers:** push to `shared-library`, pull requests into `shared-library`, and manual runs (`workflow_dispatch`).
 - **Test jobs:**
   - **`server-unit`:** `mise run //server:ci-unit` (format, lint, type check, unit tests)
   - **`server-medium`:** `mise run ci-medium`, with a GHCR login for the test images
   - **`web`:** `mise run ci-unit` (format, type check, svelte-check, unit tests) and `mise run lint`
   - **`i18n`:** prettier on `i18n/`; fails if anything changes
   - **`open-api`:** regenerates the spec and the TypeScript SDK; fails if either changes
-- **`image` job** (release tags, every push to `shared-library`, and manual runs; needs all test jobs):
-  - for tags, checks that the tag matches `v<server/package.json version>-shared-library.N`
+- **`image` job** (every push to `shared-library` and manual runs; needs all test jobs):
   - buildx, then GHCR login with `GITHUB_TOKEN` (`packages: write`)
   - `docker/build-push-action` with `file: server/Dockerfile`, `context: .`, `platforms: linux/amd64`, and a `type=gha` cache
-  - tags: `ghcr.io/ffflorian/immich-server:<git tag>` and `:shared-library-latest`; pushes to `shared-library` and manual runs push `:v<version>-shared-library-<commit>` instead
+  - tag: `ghcr.io/ffflorian/immich-server:v<server/package.json version>-shared-library-<commit>`
   - passes `BUILD_REPOSITORY=ffflorian/immich-shared-library`, so the version info and source link in the web UI point to the fork
 - Actions are pinned to the same commit SHAs as upstream.
 
@@ -115,7 +114,7 @@ Only the server image changes. Postgres, Redis and machine learning stay on upst
 
 ```yaml
 immich-server:
-  image: ghcr.io/ffflorian/immich-server:v3.4.3-shared-library.1
+  image: ghcr.io/ffflorian/immich-server:v3.4.3-shared-library-174723e
 ```
 
 **License (AGPL-3.0):** the fork repo is public, which satisfies the source requirement.
