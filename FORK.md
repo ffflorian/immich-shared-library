@@ -20,17 +20,13 @@ Never base the fork on upstream `main`. A build from `main` migrates the databas
 1. `git fetch upstream tag vX.Y.Z --no-tags`
 2. On a branch off `shared-library`, merge `vX.Y.Z` (`git merge --no-ff vX.Y.Z`) and open a pull request into `shared-library`. Don't rebase: rewritten history can't be merged through a pull request.
 3. Check the ownership checks in `server/src/utils/access.ts` and the owner-scoped queries for new places that need the Shared Library scope.
-4. Run the CI (push the branch), then tag a release.
+4. Merge the pull request once CI is green. CI then publishes the new image.
 
 The image's base version must be equal to or older than the version running in production, never newer.
 
-## Releasing an image
+## Images
 
-1. Tag the commit on `shared-library` as `vX.Y.Z-shared-library.N`, where `vX.Y.Z` is the upstream base version from `server/package.json`, and push the tag.
-2. The workflow `.github/workflows/fork-shared-library.yml` runs the tests, then builds `server/Dockerfile` for `linux/amd64` and pushes:
-   - `ghcr.io/ffflorian/immich-server:vX.Y.Z-shared-library.N`
-   - `ghcr.io/ffflorian/immich-server:shared-library-latest`
-3. Every push to `shared-library` (and every manual run) pushes `v<version>-shared-library-<commit>` (e.g. `v3.4.3-shared-library-4d3082a`) for testing, once all tests pass. Old test images can be deleted from the package settings on GitHub.
+The fork has no release tags. Every push to `shared-library` (and every manual run) runs `.github/workflows/fork-shared-library.yml`, which runs the tests, then builds `server/Dockerfile` for `linux/amd64` and pushes `ghcr.io/ffflorian/immich-server:v<version>-shared-library-<commit>` (e.g. `v3.4.3-shared-library-174723e`), where `<version>` is the upstream base version from `server/package.json`. Old images can be deleted from the package settings on GitHub.
 
 ## Hosting
 
@@ -38,7 +34,7 @@ Only the server image differs from upstream. Postgres, Redis and machine learnin
 
 ```yaml
 immich-server:
-  image: ghcr.io/ffflorian/immich-server:v3.4.3-shared-library.1
+  image: ghcr.io/ffflorian/immich-server:v3.4.3-shared-library-174723e
 ```
 
 ## Switching back to upstream
