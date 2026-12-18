@@ -11,7 +11,12 @@ import { expect, vi } from 'vitest';
 
 const [me, partner] = [factory.user(), factory.user({ name: 'Lena' })];
 
-const run = (action: ActionItem) => action.onAction({ action, event: new Event('click') });
+const run = (action: ActionItem) => {
+  if (!action.onAction) {
+    throw new Error(`${action.title} has no action`);
+  }
+  return action.onAction({ action, event: new Event('click') });
+};
 
 const setup = async (api: Mock['api']) => {
   authManager.setUser(me);

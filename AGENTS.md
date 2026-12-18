@@ -12,7 +12,7 @@ This repository is `ffflorian/immich-shared-library`, a privately hosted fork of
 - Push over SSH (`git push origin`). The `gh` token lacks the `workflow` scope, so HTTPS pushes that touch `.github/workflows/` are rejected.
 - Weblate never translates fork-only strings. Every new fork key in `i18n/en.json` also gets a German translation in `i18n/de.json` (du, "Datei/Dateien" for items, Apple's terms "Geteilte Mediathek" / "Persönliche Mediathek"). Other locales and upstream keys stay untouched.
 
-Immich monorepo: `server/` (NestJS API + job workers), `web/` (SvelteKit SPA), `mobile/` (Flutter), `native/` (Rust core for mobile), `machine-learning/` (FastAPI + ONNX), `e2e/` (API + Playwright tests), `packages/` (`@immich/sdk`, `@immich/cli`, plugin SDK/core, release scripts), `open-api/`, `i18n/`, `docs/`. If a folder has its own `AGENTS.md`, read it before changing code there.
+Immich monorepo: `server/` (NestJS API + job workers), `web/` (SvelteKit SPA), `mobile/` (Flutter), `native/` (Rust core for mobile), `machine-learning/` (FastAPI + ONNX), `e2e/` (API + Playwright tests), `packages/` (`@immich/sdk`, `@immich/cli`, plugin SDK/core, release scripts), `open-api/`, `i18n/`, `docs/`. Before changing code in `server/`, `web/`, `mobile/`, `native/`, `machine-learning/` or `e2e/`, read that folder's `AGENTS.md`.
 
 ## Rules
 

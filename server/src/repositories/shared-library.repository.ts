@@ -180,7 +180,7 @@ export class SharedLibraryRepository {
       .where((eb) => isOwnerNotAlbumMember(eb))
       .executeTakeFirstOrThrow();
 
-    return Number(count);
+    return count;
   }
 
   @GenerateSql({ params: [[DummyValue.UUID]] })
@@ -198,7 +198,7 @@ export class SharedLibraryRepository {
       .where('asset.deletedAt', 'is', null)
       .executeTakeFirstOrThrow();
 
-    return Number(count);
+    return count;
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
