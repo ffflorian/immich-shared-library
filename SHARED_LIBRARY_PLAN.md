@@ -13,7 +13,7 @@ Everything is designed so that switching back to upstream Immich is always possi
   - no schema changes
   - no changes to the system config JSON
   - the fork's own data lives under keys that upstream ignores
-- **The fork is based on a release tag, not upstream `main`.** The base is **v3.4.3**.
+- **The fork is based on a release tag, not upstream `main`.** The base is **v4.0.0**.
 - **Follow the repo's `AGENTS.md`:**
   - run all tasks through mise
   - never hand-edit generated files
@@ -70,14 +70,14 @@ Still open: after the first image push, make the `immich-server` package public.
 ### Branches
 
 - `main` stays as it was when forked.
-- `shared-library` holds the feature, based on tag `v3.4.3`.
+- `shared-library` holds the feature, based on tag `v4.0.0`.
 - For new upstream releases, merge the new tag into `shared-library` through a pull request.
-- No release tags: every push to `shared-library` publishes an image tagged `v3.4.3-shared-library-<commit>`. The base version must be equal to or older than the version running in production; it must never be ahead of it.
+- No release tags: every push to `shared-library` publishes an image tagged `v4.0.0-shared-library-<commit>`. The base version must be equal to or older than the version running in production; it must never be ahead of it.
 
 ### Never PR against upstream
 
 - `gh` defaults to the fork (see above). Always pass `--repo ffflorian/immich-shared-library` explicitly anyway.
-- `AGENTS.md` starts with a fork section that forbids PRs, issues and discussions on `immich-app/immich`. On v3.4.3 this file is new, since upstream only added it later.
+- `AGENTS.md` starts with a fork section that forbids PRs, issues and discussions on `immich-app/immich`. It replaces upstream's rules for contributors (no LLM-generated PRs, the feature freeze on sharing), which don't apply to the fork.
 - Pushing to `upstream` fails locally.
 
 ### Disable upstream workflows
@@ -110,11 +110,11 @@ The fork-specific file name means it never conflicts with upstream files. Every 
 
 ### Hosting (`docker-compose.yml`)
 
-Only the server image changes. Postgres, Redis and machine learning stay on upstream v3.4.3.
+Only the server image changes. Postgres, Redis and machine learning stay on upstream v4.0.0.
 
 ```yaml
 immich-server:
-  image: ghcr.io/ffflorian/immich-server:v3.4.3-shared-library-174723e
+  image: ghcr.io/ffflorian/immich-server:v4.0.0-shared-library-<commit>
 ```
 
 **License (AGPL-3.0):** the fork repo is public, which satisfies the source requirement.
@@ -229,7 +229,7 @@ immich-server:
 ## Switching back to upstream
 
 1. Optional, for a clean state: turn off Shared Library in the admin settings. This removes the other person's photos from albums.
-2. In `docker-compose.yml`, set `immich-server` back to `ghcr.io/immich-app/immich-server:v3.4.3` or any later version.
+2. In `docker-compose.yml`, set `immich-server` back to `ghcr.io/immich-app/immich-server:v4.0.0` or any later version.
 3. Optional cleanup:
    ```sql
    DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';

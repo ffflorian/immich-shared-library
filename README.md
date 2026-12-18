@@ -9,7 +9,13 @@
 </p>
 
 <p align="center">
-<img src="design/immich-logo-stacked-light.svg" width="300" title="Login With Custom URL">
+  <picture>
+    <img
+      src="design/immich-logo-stacked-light.svg"
+      alt="Immich Logo"
+      width="300"
+    />
+  </picture>
 </p>
 <h3 align="center">High performance self-hosted photo and video management solution</h3>
 <br/>
@@ -45,7 +51,7 @@
 > [!IMPORTANT]
 > **This is a private fork of [immich](https://github.com/immich-app/immich), not the official project.**
 >
-> It adds a **Shared Library** like the one in Apple Photos. Two users share selected photos and videos with each other, and everything else stays the same as upstream immich. The fork follows upstream releases (currently v3.4.3) and publishes its own server image at `ghcr.io/ffflorian/immich-server`.
+> It adds a **Shared Library** like the one in Apple Photos. Two users share selected photos and videos with each other, and everything else stays the same as upstream immich. The fork follows upstream releases (currently v4.0.0) and publishes its own server image at `ghcr.io/ffflorian/immich-server`.
 >
 > The database stays compatible with upstream: the fork adds no migrations and no schema changes. You can switch back to the official image at any time (see [FORK.md](FORK.md#switching-back-to-upstream)).
 >

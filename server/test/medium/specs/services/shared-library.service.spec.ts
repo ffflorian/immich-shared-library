@@ -18,6 +18,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { NotificationRepository } from 'src/repositories/notification.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SharedLibraryRepository } from 'src/repositories/shared-library.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -50,7 +51,7 @@ const real = [
   TrashRepository,
   UserRepository,
 ];
-const mock = [LoggingRepository, WebsocketRepository, EventRepository, JobRepository];
+const mock = [LoggingRepository, WebsocketRepository, EventRepository, JobRepository, ResourceRepository];
 
 const setup = async () => {
   const database: Kysely<DB> = await getKyselyDB();
