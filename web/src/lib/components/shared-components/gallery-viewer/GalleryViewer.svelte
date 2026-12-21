@@ -280,8 +280,11 @@
     }
   };
 
-  const onAssetUpdate = async ({ id, isArchived }: AssetResponseDto) => {
+  const onAssetUpdate = async ({ id, isArchived, isShared }: AssetResponseDto) => {
     const listedAsset = assets.find((asset) => asset.id === id);
+    if (listedAsset?.isShared !== undefined && isShared !== undefined && listedAsset.isShared !== isShared) {
+      assets = assets.map((asset) => (asset.id === id ? { ...asset, isShared } : asset));
+    }
     if (id === assetCursor.current.id && isArchived && listedAsset && !listedAsset.isArchived) {
       await removeViewedAsset();
     }

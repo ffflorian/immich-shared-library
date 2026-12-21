@@ -224,7 +224,7 @@ export class NotificationService extends BaseService {
       this.websocketRepository.clientSend(
         'on_asset_update',
         userId,
-        mapAsset(asset, { auth: { user: { id: userId } } as AuthDto }),
+        mapAsset(asset, await this.getAssetMapOptions({ user: { id: userId } } as AuthDto, [asset])),
       );
     }
   }
