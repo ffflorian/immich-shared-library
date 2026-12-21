@@ -8,6 +8,7 @@ import type { Mock } from '#test/unit/mocks/mock.ts';
 import {
   AssetOrderBy,
   AssetVisibility,
+  SharedLibraryFilter,
   type AssetResponseDto,
   type TimeBucketAssetResponseDto,
   type TimeBucketsResponseDto,
@@ -605,6 +606,40 @@ describe('TimelineManager', () => {
 
     afterEach(() => {
       timelineManager.destroy();
+    });
+
+    test.each([
+      { library: SharedLibraryFilter.Personal, isShared: false },
+      { library: SharedLibraryFilter.Shared, isShared: true },
+    ])('removes an asset moved out of the $library library', async ({ library, isShared }) => {
+      await timelineManager.updateOptions({ library });
+      const asset = deriveLocalDateTimeFromFileCreatedAt(factory.timelineAsset({ isShared }));
+      timelineManager.upsertAssetsFromLiveEvent([asset]);
+      expect(timelineManager.assetCount).toEqual(1);
+
+      timelineManager.upsertAssetsFromLiveEvent([{ ...asset, isShared: !isShared }]);
+
+      expect(timelineManager.assetCount).toEqual(0);
+    });
+
+    test('keeps an asset whose Shared Library state is unknown', async () => {
+      await timelineManager.updateOptions({ library: SharedLibraryFilter.Personal });
+      const asset = deriveLocalDateTimeFromFileCreatedAt(factory.timelineAsset({ isShared: false }));
+      timelineManager.upsertAssetsFromLiveEvent([asset]);
+
+      timelineManager.upsertAssetsFromLiveEvent([{ ...asset, isShared: undefined }]);
+
+      expect(timelineManager.assetCount).toEqual(1);
+    });
+
+    test('keeps assets in both libraries when the timeline is not filtered by library', async () => {
+      await timelineManager.updateOptions({ library: SharedLibraryFilter.Both });
+      const asset = deriveLocalDateTimeFromFileCreatedAt(factory.timelineAsset({ isShared: false }));
+      timelineManager.upsertAssetsFromLiveEvent([asset]);
+
+      timelineManager.upsertAssetsFromLiveEvent([{ ...asset, isShared: true }]);
+
+      expect(timelineManager.assetCount).toEqual(1);
     });
 
     test('does not insert live event assets with a different owner into a user-scoped timeline', async () => {

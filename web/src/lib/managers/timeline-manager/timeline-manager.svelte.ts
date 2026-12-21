@@ -28,7 +28,7 @@ import {
   type TimelineDateTime,
   type TimelineYearMonth,
 } from '#lib/utils/timeline-util.ts';
-import { AssetOrder, AssetOrderBy, AssetVisibility, type AssetResponseDto } from '@immich/sdk';
+import { AssetOrder, AssetOrderBy, AssetVisibility, SharedLibraryFilter, type AssetResponseDto } from '@immich/sdk';
 import { clamp, isEqual } from 'lodash-es';
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 import { isMismatched, updateObject } from './internal/utils.svelte';
@@ -676,8 +676,23 @@ export class TimelineManager extends VirtualScrollManager {
       isMismatched(this.#options.isFavorite, asset.isFavorite) ||
       isMismatched(this.#options.isTrashed, asset.isTrashed) ||
       (this.#options.tagId && asset.tags && !asset.tags.includes(this.#options.tagId)) ||
-      (this.#options.assetFilter !== undefined && !this.#options.assetFilter.has(asset.id))
+      (this.#options.assetFilter !== undefined && !this.#options.assetFilter.has(asset.id)) ||
+      this.#isOutsideLibrary(asset)
     );
+  }
+
+  #isOutsideLibrary({ isShared }: TimelineAsset) {
+    switch (this.#options.library) {
+      case SharedLibraryFilter.Personal: {
+        return isShared === true;
+      }
+      case SharedLibraryFilter.Shared: {
+        return isShared === false;
+      }
+      default: {
+        return false;
+      }
+    }
   }
 
   canInsertAssetFromLiveEvent(asset: TimelineAsset) {
