@@ -38,7 +38,9 @@ describe(ViewService.name, () => {
 
       const mockAssets = [asset1, asset2];
 
-      const mockAssetReponseDto = mockAssets.map((asset) => mapAsset(getForAsset(asset), { auth: authStub.admin, sharedLibraryAssetIds: new Set() }));
+      const mockAssetReponseDto = mockAssets.map((asset) =>
+        mapAsset(getForAsset(asset), { auth: authStub.admin, sharedLibraryAssetIds: new Set() }),
+      );
 
       mocks.view.getAssetsByOriginalPath.mockResolvedValue(mockAssets as any);
 
