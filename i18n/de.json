@@ -1292,6 +1292,7 @@
   "import_path": "Importpfad",
   "in_albums": "In {count, plural, one {# Album} other {# Alben}}",
   "in_archive": "Im Archiv",
+  "in_personal_library": "In persönlicher Mediathek",
   "in_shared_library": "In geteilter Mediathek",
   "in_year": "Im Jahr {year}",
   "in_year_selector": "Im Jahr",

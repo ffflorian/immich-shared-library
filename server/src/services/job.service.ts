@@ -186,7 +186,14 @@ export class JobService extends BaseService {
 
         await this.jobRepository.queueAll(jobs);
         if (asset.visibility === AssetVisibility.Timeline || asset.visibility === AssetVisibility.Archive) {
-          this.websocketRepository.clientSend('on_upload_success', asset.ownerId, mapAsset(asset));
+          const sharedLibraryAssetIds = await this.sharedLibraryRepository.getVisibleAssetIds(asset.ownerId, [
+            asset.id,
+          ]);
+          this.websocketRepository.clientSend(
+            'on_upload_success',
+            asset.ownerId,
+            mapAsset(asset, { sharedLibraryAssetIds }),
+          );
           if (asset.exifInfo) {
             const exif = asset.exifInfo;
             this.websocketRepository.clientSend('AssetUploadReadyV2', asset.ownerId, {

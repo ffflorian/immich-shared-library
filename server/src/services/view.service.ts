@@ -11,6 +11,7 @@ export class ViewService extends BaseService {
 
   async getAssetsByOriginalPath(auth: AuthDto, path: string): Promise<AssetResponseDto[]> {
     const assets = await this.viewRepository.getAssetsByOriginalPath(auth.user.id, path);
-    return assets.map((asset) => mapAsset(asset, { auth }));
+    const assetMapOptions = await this.getAssetMapOptions(auth, assets);
+    return assets.map((asset) => mapAsset(asset, assetMapOptions));
   }
 }

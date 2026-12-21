@@ -38,13 +38,33 @@ describe(ViewService.name, () => {
 
       const mockAssets = [asset1, asset2];
 
-      const mockAssetReponseDto = mockAssets.map((asset) => mapAsset(getForAsset(asset), { auth: authStub.admin }));
+      const mockAssetReponseDto = mockAssets.map((asset) =>
+        mapAsset(getForAsset(asset), { auth: authStub.admin, sharedLibraryAssetIds: new Set() }),
+      );
 
       mocks.view.getAssetsByOriginalPath.mockResolvedValue(mockAssets as any);
 
       const result = await sut.getAssetsByOriginalPath(authStub.admin, path);
       expect(result).toEqual(mockAssetReponseDto);
       await expect(mocks.view.getAssetsByOriginalPath(authStub.admin.user.id, path)).resolves.toEqual(mockAssets);
+    });
+
+    it('should tell which assets are in the Shared Library', async () => {
+      const shared = AssetFactory.create({ originalPath: '/asset/shared' });
+      const personal = AssetFactory.create({ originalPath: '/asset/personal' });
+      mocks.view.getAssetsByOriginalPath.mockResolvedValue([shared, personal] as any);
+      mocks.sharedLibrary.getVisibleAssetIds.mockResolvedValue(new Set([shared.id]));
+
+      const result = await sut.getAssetsByOriginalPath(authStub.admin, '/asset');
+
+      expect(result).toEqual([
+        expect.objectContaining({ id: shared.id, isShared: true }),
+        expect.objectContaining({ id: personal.id, isShared: false }),
+      ]);
+      expect(mocks.sharedLibrary.getVisibleAssetIds).toHaveBeenCalledWith(authStub.admin.user.id, [
+        shared.id,
+        personal.id,
+      ]);
     });
   });
 });

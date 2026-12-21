@@ -2,6 +2,7 @@
   import Thumbhash from '#lib/components/Thumbhash.svelte';
   import { ProjectionType } from '#lib/constants.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { sharedLibraryManager } from '#lib/managers/shared-library-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { locale, playVideoThumbnailOnHover } from '#lib/stores/preferences.store.ts';
@@ -12,6 +13,7 @@
   import { AssetMediaSize, AssetVisibility, type UserResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import {
+    mdiAccount,
     mdiAccountMultiple,
     mdiArchiveArrowDownOutline,
     mdiCameraBurst,
@@ -335,6 +337,16 @@
               size="24"
               class="text-white"
               aria-label={$t('in_shared_library')}
+            />
+          </div>
+        {:else if !authManager.isSharedLink && sharedLibraryManager.isInPersonalLibrary(asset)}
+          <div class={['absolute inset-e-2 z-2', assetOwner ? 'bottom-7' : 'bottom-2']}>
+            <Icon
+              data-testid="personal-library-icon"
+              icon={mdiAccount}
+              size="24"
+              class="text-white"
+              aria-label={$t('in_personal_library')}
             />
           </div>
         {/if}

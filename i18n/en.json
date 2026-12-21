@@ -1292,6 +1292,7 @@
   "import_path": "Import path",
   "in_albums": "In {count, plural, one {# album} other {# albums}}",
   "in_archive": "In archive",
+  "in_personal_library": "In Personal Library",
   "in_shared_library": "In Shared Library",
   "in_year": "In {year}",
   "in_year_selector": "In",

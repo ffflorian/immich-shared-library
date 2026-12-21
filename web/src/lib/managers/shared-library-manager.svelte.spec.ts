@@ -58,3 +58,27 @@ test('only lets the owner delete permanently and move assets between libraries',
   expect(sharedLibraryManager.canMoveToPersonalLibrary(ownShared)).toBe(true);
   expect(sharedLibraryManager.canMoveToPersonalLibrary(partnerShared)).toBe(false);
 });
+
+test('only marks own unshared assets as in the Personal Library while the Shared Library is enabled', async ({
+  api,
+}) => {
+  signIn();
+  const own = factory.timelineAsset({ ownerId: me.id, isShared: false });
+
+  await sharedLibraryManager.load(true);
+  expect(sharedLibraryManager.isInPersonalLibrary(own)).toBe(false);
+
+  api.on({ getSharedLibrary: () => ({ json: { isEnabled: true, partner } }) });
+  await sharedLibraryManager.load(true);
+
+  expect(sharedLibraryManager.isInPersonalLibrary(own)).toBe(true);
+  expect(sharedLibraryManager.isInPersonalLibrary(factory.timelineAsset({ ownerId: me.id, isShared: true }))).toBe(
+    false,
+  );
+  expect(sharedLibraryManager.isInPersonalLibrary(factory.timelineAsset({ ownerId: me.id, isShared: undefined }))).toBe(
+    false,
+  );
+  expect(
+    sharedLibraryManager.isInPersonalLibrary(factory.timelineAsset({ ownerId: partner.id, isShared: false })),
+  ).toBe(false);
+});
