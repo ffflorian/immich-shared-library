@@ -55,6 +55,10 @@ class SharedLibraryManager {
     return this.isOwner(asset) || !!asset.isShared;
   }
 
+  isInPersonalLibrary(asset: Pick<SharedLibraryAsset, 'ownerId' | 'isShared'>) {
+    return this.isEnabled && this.isOwner(asset) && asset.isShared === false;
+  }
+
   canDeletePermanently(asset: Pick<TimelineAsset, 'ownerId'>) {
     return this.isOwner(asset);
   }
