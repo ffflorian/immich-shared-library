@@ -10,7 +10,7 @@ The fork never sends pull requests, issues or discussions to `immich-app/immich`
 |---|---|
 | `origin` | `ffflorian/immich-shared-library` (this fork) |
 | `upstream` | `immich-app/immich`, fetch only (push is disabled locally) |
-| `shared-library` | The feature branch and the repo's **default branch**, based on an upstream **release tag** (currently `v4.0.0`) |
+| `shared-library` | The feature branch and the repo's **default branch**, based on an upstream **release tag** (currently `v4.0.1`) |
 | `main` | Left as it was when forked; not used for releases |
 
 Never base the fork on upstream `main`. A build from `main` migrates the database to an unreleased version, and switching back to a stable upstream release would no longer be possible.
@@ -26,7 +26,7 @@ The image's base version must be equal to or older than the version running in p
 
 ## Images
 
-The fork has no release tags. Every push to `shared-library` (and every manual run) runs `.github/workflows/fork-shared-library.yml`, which runs the tests, then builds `server/Dockerfile` for `linux/amd64` and pushes `ghcr.io/ffflorian/immich-server:v<version>-shared-library-<commit>` (e.g. `v4.0.0-shared-library-1a2b3c4`), where `<version>` is the upstream base version from `server/package.json`. Old images can be deleted from the package settings on GitHub.
+The fork has no release tags. Every push to `shared-library` (and every manual run) runs `.github/workflows/fork-shared-library.yml`, which runs the tests, then builds `server/Dockerfile` for `linux/amd64` and pushes `ghcr.io/ffflorian/immich-server:v<version>-shared-library-<commit>` (e.g. `v4.0.1-shared-library-1a2b3c4`), where `<version>` is the upstream base version from `server/package.json`. Old images can be deleted from the package settings on GitHub.
 
 ## Hosting
 
@@ -34,7 +34,7 @@ Only the server image differs from upstream. Postgres, Redis and machine learnin
 
 ```yaml
 immich-server:
-  image: ghcr.io/ffflorian/immich-server:v4.0.0-shared-library-<commit>
+  image: ghcr.io/ffflorian/immich-server:v4.0.1-shared-library-<commit>
 ```
 
 ## Switching back to upstream
