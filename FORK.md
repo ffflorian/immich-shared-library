@@ -1,6 +1,6 @@
 # immich-shared-library
 
-A privately hosted fork of [Immich](https://github.com/immich-app/immich) with an Apple-Photos-style **Shared Library** for two people. The feature plan is in [`SHARED_LIBRARY_PLAN.md`](SHARED_LIBRARY_PLAN.md).
+A privately hosted fork of [Immich](https://github.com/immich-app/immich) with an Apple-Photos-style **Shared Library** for two people and [better city names in Germany](#city-names-in-germany). The feature plan is in [`SHARED_LIBRARY_PLAN.md`](SHARED_LIBRARY_PLAN.md).
 
 The fork never sends pull requests, issues or discussions to `immich-app/immich`.
 
@@ -37,11 +37,19 @@ immich-server:
   image: ghcr.io/ffflorian/immich-server:v4.0.1-shared-library-<commit>
 ```
 
+## After installing
+
+Do this once when you install the fork over an existing Immich server, or update from an image without the [German city names](#city-names-in-germany):
+
+1. Start the new image. The first start takes a bit longer, because the server imports the place list again.
+2. Run **Administration → Job Queues → Extract metadata → All**. Place names are saved with each photo, so existing photos keep their old names until then. New uploads get the right name automatically.
+
 ## Switching back to upstream
 
 1. Optional, for a clean state: turn off the Shared Library in Administration → Settings → Shared Library. This removes the other person's photos from albums.
 2. In `docker-compose.yml`, set `immich-server` back to `ghcr.io/immich-app/immich-server:vX.Y.Z` (the same version or later).
-3. Optional cleanup:
+3. Optional: run **Extract metadata → All** to get upstream's place names back.
+4. Optional cleanup:
    ```sql
    DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';
    DELETE FROM system_metadata WHERE key = 'ffflorian.shared-library';
@@ -55,6 +63,7 @@ immich-server:
 | `server/Dockerfile` | `BUILD_REPOSITORY` build argument (default `immich-app/immich`), so the fork's image links to the fork's source |
 | `.github/workflows/fork-shared-library.yml` | New, fork-only CI and image build |
 | `server/src/**/shared-library.*` | New: Shared Library service, repository, controller, DTOs and SQL helpers |
+| `server/src/utils/german-districts.ts`, `server/src/repositories/{map,search}.repository.ts` | Photos taken in a German city district get the name of the city instead of a nearer neighbouring town (e.g. Marzahn → Berlin) |
 | `server/src/utils/access.ts`, `server/src/repositories/access.repository.ts` | Shared Library access for viewing, editing, albums and faces |
 | `server/src/repositories/{asset,search,map,trash}.repository.ts`, `server/src/utils/database.ts` | Owner-scoped queries also include the other member's shared assets |
 | `server/src/services/{asset,trash,stack,search,timeline,base}.service.ts` | Trash rules, owner-only changes, owner notifications, `isShared` in responses |
@@ -66,6 +75,16 @@ immich-server:
 | `web/src/lib/components/assets/thumbnail/Thumbnail.svelte`, `web/src/lib/components/asset-viewer/*` | Shared Library badge, "Shared by" info, edit and delete rules in the viewer |
 | `web/src/routes/(user)/{photos,search,map,recently-added,albums}/…` | Selection actions for shared assets; library switcher on the photos page |
 | `i18n/en.json` | New strings (other locales fall back to English) |
+
+## City names in Germany
+
+Immich names a photo's place after the nearest GeoNames point and skips city districts. Berlin has a single point in its centre, so photos from its outskirts were named after towns in Brandenburg.
+
+- The fork also imports German districts, under the name of the city with the same municipality code. Districts without such a city are still skipped.
+- District rows use the negative GeoNames ID in `geodata_places`, so the place search can leave them out. There is no schema change.
+- The stored import date has the suffix `(german-districts)`. It makes the fork import the data once, and makes upstream import its own data again after switching back.
+- Existing photos need a one-time metadata extraction, see [After installing](#after-installing).
+- The nearest point still decides, not the city border, so photos taken right at the city limits can be wrong.
 
 ## Known flaky upstream tests
 

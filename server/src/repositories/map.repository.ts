@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Expression, Insertable, Kysely, NotNull, SqlBool, sql } from 'kysely';
+import { chunk } from 'lodash-es';
 import { InjectKysely } from 'nestjs-kysely';
 import { createReadStream, existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -13,6 +14,7 @@ import { SystemMetadataRepository } from 'src/repositories/system-metadata.repos
 import { DB } from 'src/schema/index.js';
 import { GeodataPlacesTable } from 'src/schema/tables/geodata-places.table.js';
 import { NaturalEarthCountriesTable } from 'src/schema/tables/natural-earth-countries.table.js';
+import { GermanDistricts } from 'src/utils/german-districts.js';
 import { sharedLibraryScopeFor, withSharedLibraryScope } from 'src/utils/shared-library.js';
 
 export interface MapMarkerSearchOptions {
@@ -60,17 +62,18 @@ export class MapRepository {
     this.logger.log('Initializing metadata repository');
     const { resourcePaths } = this.configRepository.getEnv();
     const geodataDate = await readFile(resourcePaths.geodata.dateFile, 'utf8');
+    const geodataVersion = `${geodataDate.trim()} (german-districts)`;
 
     // TODO move to service init
     const geocodingMetadata = await this.metadataRepository.get(SystemMetadataKey.ReverseGeocodingState);
-    if (geocodingMetadata?.lastUpdate === geodataDate) {
+    if (geocodingMetadata?.lastUpdate === geodataVersion) {
       return;
     }
 
     await Promise.all([this.importGeodata(), this.importNaturalEarthCountries()]);
 
     await this.metadataRepository.set(SystemMetadataKey.ReverseGeocodingState, {
-      lastUpdate: geodataDate,
+      lastUpdate: geodataVersion,
       lastImportFileName: citiesFile,
     });
 
@@ -334,10 +337,12 @@ export class MapRepository {
     let bufferGeodata = [];
     const lineReader = readLine.createInterface({ input });
     let count = 0;
+    const germanDistricts = new GermanDistricts();
 
     let futures = [];
     for await (const line of lineReader) {
       const lineSplit = line.split('\t');
+      germanDistricts.addDistrict(lineSplit);
       if ((lineSplit[7] === 'PPLX' && lineSplit[8] !== 'AU') || lineSplit[7] === 'PPLH') {
         continue;
       }
@@ -356,6 +361,7 @@ export class MapRepository {
         admin2Name: admin2Map.get(`${lineSplit[8]}.${lineSplit[10]}.${lineSplit[11]}`) ?? null,
       };
       bufferGeodata.push(geoData);
+      germanDistricts.addPlace(lineSplit, geoData);
       // eslint-disable-next-line unicorn/prefer-continue
       if (bufferGeodata.length >= 5000) {
         const curLength = bufferGeodata.length;
@@ -387,6 +393,11 @@ export class MapRepository {
     }
 
     await Promise.all(futures);
+
+    for (const districts of chunk(germanDistricts.toGeodataPlaces(), 5000)) {
+      await this.db.insertInto('geodata_places').values(districts).execute();
+      count += districts.length;
+    }
 
     const duration = performance.now() - startTime;
     const seconds = duration / 1000;

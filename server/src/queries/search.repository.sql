@@ -291,23 +291,26 @@ select
 from
   "geodata_places"
 where
-  f_unaccent (name) %>> f_unaccent ($1)
-  or f_unaccent ("admin2Name") %>> f_unaccent ($2)
-  or f_unaccent ("admin1Name") %>> f_unaccent ($3)
-  or f_unaccent ("alternateNames") %>> f_unaccent ($4)
+  "id" > $1
+  and (
+    f_unaccent (name) %>> f_unaccent ($2)
+    or f_unaccent ("admin2Name") %>> f_unaccent ($3)
+    or f_unaccent ("admin1Name") %>> f_unaccent ($4)
+    or f_unaccent ("alternateNames") %>> f_unaccent ($5)
+  )
 order by
-  coalesce(f_unaccent (name) <->>> f_unaccent ($5), 0.1) + coalesce(
-    f_unaccent ("admin2Name") <->>> f_unaccent ($6),
+  coalesce(f_unaccent (name) <->>> f_unaccent ($6), 0.1) + coalesce(
+    f_unaccent ("admin2Name") <->>> f_unaccent ($7),
     0.1
   ) + coalesce(
-    f_unaccent ("admin1Name") <->>> f_unaccent ($7),
+    f_unaccent ("admin1Name") <->>> f_unaccent ($8),
     0.1
   ) + coalesce(
-    f_unaccent ("alternateNames") <->>> f_unaccent ($8),
+    f_unaccent ("alternateNames") <->>> f_unaccent ($9),
     0.1
   )
 limit
-  $9
+  $10
 
 -- SearchRepository.getAssetsByCity
 with recursive
