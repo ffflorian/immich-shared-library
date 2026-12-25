@@ -51,7 +51,9 @@
 > [!IMPORTANT]
 > **This is a private fork of [immich](https://github.com/immich-app/immich), not the official project.**
 >
-> It adds a **Shared Library** like the one in Apple Photos. Two users share selected photos and videos with each other, and everything else stays the same as upstream immich. The fork follows upstream releases (currently v4.0.1) and publishes its own server image at `ghcr.io/ffflorian/immich-server`.
+> It adds a **Shared Library** like the one in Apple Photos. Two users share selected photos and videos with each other. It also names photos from **German city districts** after their city, for example "Berlin" instead of a nearby town in Brandenburg. Everything else stays the same as upstream immich. The fork follows upstream releases (currently v4.0.1) and publishes its own server image at `ghcr.io/ffflorian/immich-server`.
+>
+> **After installing the fork over an existing immich server**, run **Administration → Job Queues → Extract metadata → All** once. Existing photos keep their old place names until then (see [FORK.md](FORK.md#after-installing)).
 >
 > The database stays compatible with upstream: the fork adds no migrations and no schema changes. You can switch back to the official image at any time (see [FORK.md](FORK.md#switching-back-to-upstream)).
 >
@@ -122,6 +124,7 @@ Access the demo [here](https://demo.immich.app). For the mobile app, you can use
 | Tags                                         | No     | Yes |
 | Folder View                                  | Yes    | Yes |
 | Shared Library (this fork only)              | No     | Yes |
+| German city names (this fork only)           | Yes    | Yes |
 
 ## Translations
 
