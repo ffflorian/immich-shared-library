@@ -874,7 +874,15 @@ export class AssetRepository {
             sql`extract(epoch from (asset."localDateTime" AT TIME ZONE 'UTC' - asset."fileCreatedAt" at time zone 'UTC'))::real / 3600`.as(
               'localOffsetHours',
             ),
-            'asset.ownerId',
+            auth.reportSharedAssetsAsOwned
+              ? eb
+                  .case()
+                  .when(isVisibleInSharedLibrary(auth.user.id))
+                  .then(asUuid(auth.user.id))
+                  .else(eb.ref('asset.ownerId'))
+                  .end()
+                  .as('ownerId')
+              : 'asset.ownerId',
             'asset.status',
             sql`asset."fileCreatedAt" at time zone 'utc'`.as('fileCreatedAt'),
             sql`asset."createdAt" at time zone 'utc'`.as('createdAt'),

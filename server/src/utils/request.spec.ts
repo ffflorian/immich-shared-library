@@ -1,4 +1,4 @@
-import { getAppVersionFromUA, isSensitiveKey, redactUrl } from 'src/utils/request.js';
+import { getAppVersionFromUA, isImoraClient, isSensitiveKey, redactUrl } from 'src/utils/request.js';
 
 describe(getAppVersionFromUA.name, () => {
   it('should get the app version for android', () => {
@@ -34,6 +34,23 @@ describe(redactUrl.name, () => {
       expect(redactUrl(url)).toEqual(url);
     },
   );
+});
+
+describe(isImoraClient.name, () => {
+  it.each(['Imora/1 CFNetwork/3860.100.1 Darwin/25.0.0', 'ImoraShare/12 CFNetwork/3860.100.1', 'imora-ios/1.2.3'])(
+    'should match %s',
+    (userAgent) => {
+      expect(isImoraClient({ 'user-agent': userAgent })).toBe(true);
+    },
+  );
+
+  it.each([
+    undefined,
+    'immich-ios/4.0.1',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Safari/604.1',
+  ])('should not match %s', (userAgent) => {
+    expect(isImoraClient({ 'user-agent': userAgent })).toBe(false);
+  });
 });
 
 describe(isSensitiveKey.name, () => {

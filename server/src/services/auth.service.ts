@@ -33,7 +33,7 @@ import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { isGranted } from 'src/utils/access.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
-import { getUserAgentDetails, isCrossOriginRequest } from 'src/utils/request.js';
+import { getUserAgentDetails, isCrossOriginRequest, isImoraClient } from 'src/utils/request.js';
 
 export interface LoginDetails {
   isSecure: boolean;
@@ -646,6 +646,7 @@ export class AuthService extends BaseService {
           hasElevatedPermission,
           explicit,
         },
+        ...(isImoraClient(headers) && { reportSharedAssetsAsOwned: true }),
       };
     }
 
