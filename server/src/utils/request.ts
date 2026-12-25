@@ -11,6 +11,8 @@ export const fromMaybeArray = <T>(param: T | T[]) => (Array.isArray(param) ? par
 export const getAppVersionFromUA = (ua: string) =>
   /^immich-(?:android|ios|unknown)\/(?<appVersion>.+)$/.exec(ua)?.groups?.appVersion ?? null;
 
+export const isImoraClient = (headers: IncomingHttpHeaders) => /^imora/i.test(headers['user-agent'] ?? '');
+
 export const getUserAgentDetails = (headers: IncomingHttpHeaders) => {
   const userAgent = UAParser(headers['user-agent']);
   const appVersion = getAppVersionFromUA(headers['user-agent'] ?? '');

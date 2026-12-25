@@ -567,6 +567,25 @@ describe(AuthService.name, () => {
       });
     });
 
+    it('should report shared assets as owned for Imora', async () => {
+      const session = SessionFactory.create();
+      mocks.session.getByToken.mockResolvedValue({
+        id: session.id,
+        updatedAt: session.updatedAt,
+        user: UserFactory.create(),
+        pinExpiresAt: null,
+        appVersion: null,
+      });
+
+      await expect(
+        sut.authenticate({
+          headers: { authorization: 'Bearer auth_token', 'user-agent': 'Imora/1 CFNetwork/3860.100.1 Darwin/25.0.0' },
+          queryParams: {},
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+        }),
+      ).resolves.toMatchObject({ reportSharedAssetsAsOwned: true });
+    });
+
     describe('cross-origin requests', () => {
       const cookie = 'immich_access_token=auth_token';
       const metadata = { adminRoute: false, sharedLinkRoute: false, uri: 'test' };

@@ -63,10 +63,11 @@ const setup = async () => {
     service.ctx.getMock(JobRepository).queueAll.mockResolvedValue(void 0);
     return service;
   };
+  const assetService = create(AssetService);
   const services = {
     sharedLibrary: create(SharedLibraryService),
     timeline: create(TimelineService).sut,
-    asset: create(AssetService).sut,
+    asset: assetService.sut,
     search: create(SearchService).sut,
     trash: create(TrashService).sut,
   };
@@ -84,6 +85,7 @@ const setup = async () => {
 
   return {
     ctx,
+    assetCtx: assetService.ctx,
     sut: services.sharedLibrary.sut,
     timeline: services.timeline,
     asset: services.asset,
@@ -102,7 +104,21 @@ const setup = async () => {
 
 const timelineAssetIds = async (timeline: TimelineService, auth: ReturnType<typeof factory.auth>, dto = {}) => {
   const json = await timeline.getTimeBucket(auth, { timeBucket: '2024-01-01', ...dto });
-  return JSON.parse(json) as { id: string[]; isFavorite: boolean[]; isShared: boolean[] };
+  return JSON.parse(json) as {
+    id: string[];
+    ownerId: string[];
+    isFavorite: boolean[];
+    isShared: boolean[];
+  };
+};
+
+const setupImora = async () => {
+  const context = await setup();
+  const { sut, ownerAuth, partnerAuth, owner, partner, newPhoto } = context;
+  const shared = await newPhoto(owner.id);
+  await sut.updateAdmin({ userIds: [owner.id, partner.id] });
+  await sut.shareAssets(ownerAuth, { ids: [shared.id] });
+  return { ...context, shared, imoraAuth: { ...partnerAuth, reportSharedAssetsAsOwned: true } };
 };
 
 describe(SharedLibraryService.name, () => {
@@ -121,6 +137,67 @@ describe(SharedLibraryService.name, () => {
     expect(new Set(ownerBucket.id)).toEqual(new Set([shared.id, personal.id]));
     expect(ownerBucket.isShared[ownerBucket.id.indexOf(shared.id)]).toBe(true);
     expect(ownerBucket.isShared[ownerBucket.id.indexOf(personal.id)]).toBe(false);
+  });
+
+  describe('clients that only allow selecting own assets', () => {
+    it('should report shared photos as owned by the viewer', async () => {
+      const { timeline, asset, search, imoraAuth, partner, shared } = await setupImora();
+
+      await expect(timelineAssetIds(timeline, imoraAuth)).resolves.toMatchObject({
+        id: [shared.id],
+        ownerId: [partner.id],
+      });
+      await expect(asset.get(imoraAuth, shared.id)).resolves.toMatchObject({ ownerId: partner.id, isShared: true });
+      const { assets } = await search.searchMetadata(imoraAuth, { size: 10 });
+      expect(assets.items).toEqual([expect.objectContaining({ id: shared.id, ownerId: partner.id })]);
+    });
+
+    it('should report the real owner to all other clients', async () => {
+      const { timeline, asset, partnerAuth, owner, shared } = await setupImora();
+
+      await expect(timelineAssetIds(timeline, partnerAuth)).resolves.toMatchObject({ ownerId: [owner.id] });
+      await expect(asset.get(partnerAuth, shared.id)).resolves.toMatchObject({ ownerId: owner.id });
+    });
+
+    it('should report the real owner of photos that are not in the Shared Library', async () => {
+      const { ctx, timeline, imoraAuth, owner, partner, newPhoto } = await setupImora();
+      const personal = await newPhoto(owner.id);
+      const { album } = await ctx.newAlbum({ ownerId: owner.id }, [personal.id]);
+      await ctx.newAlbumUser({ albumId: album.id!, userId: partner.id, role: AlbumUserRole.Viewer });
+
+      await expect(timelineAssetIds(timeline, imoraAuth, { albumId: album.id })).resolves.toMatchObject({
+        id: [personal.id],
+        ownerId: [owner.id],
+      });
+    });
+
+    it('should broadcast the real owner in live updates', async () => {
+      const { assetCtx, asset, imoraAuth, owner, shared } = await setupImora();
+
+      await expect(asset.update(imoraAuth, shared.id, { isFavorite: true })).resolves.toMatchObject({
+        ownerId: imoraAuth.user.id,
+        isFavorite: true,
+      });
+
+      const { calls } = assetCtx.getMock(WebsocketRepository).clientSend.mock;
+      const updates = calls.filter(([event]) => event === 'on_asset_update');
+      const payload = expect.objectContaining({ id: shared.id, ownerId: owner.id });
+      expect(updates).toEqual([
+        ['on_asset_update', imoraAuth.user.id, payload],
+        ['on_asset_update', owner.id, payload],
+      ]);
+    });
+
+    it('should still only let the owner lock or permanently delete', async () => {
+      const { asset, imoraAuth, shared } = await setupImora();
+
+      await expect(asset.deleteAll(imoraAuth, { ids: [shared.id], force: true })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(
+        asset.updateAll(imoraAuth, { ids: [shared.id], visibility: AssetVisibility.Locked }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 
   it('should filter by library', async () => {

@@ -456,7 +456,7 @@ export class BaseService {
       auth.user.id,
       assets.map(({ id }) => id),
     );
-    return { auth, sharedLibraryAssetIds };
+    return { auth, sharedLibraryAssetIds, reportSharedAssetsAsOwned: auth.reportSharedAssetsAsOwned };
   }
 
   protected async requireTrashAccess(auth: AuthDto, ids: string[], { force }: { force?: boolean } = {}) {

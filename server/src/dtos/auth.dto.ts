@@ -20,6 +20,7 @@ export type AuthDto = {
   apiKey?: AuthApiKey;
   sharedLink?: AuthSharedLink;
   session?: AuthSession;
+  reportSharedAssetsAsOwned?: boolean;
 };
 
 export const isMetadataHidden = (auth?: AuthDto) => !!auth?.sharedLink && !auth.sharedLink.showExif;

@@ -156,6 +156,7 @@ export type AssetMapOptions = {
   withStack?: boolean;
   auth?: AuthDto;
   sharedLibraryAssetIds?: Set<string>;
+  reportSharedAssetsAsOwned?: boolean;
 };
 
 const peopleFromFaces = (faces?: MaybeDehydrated<AssetFace>[]): PersonResponseDto[] => {
@@ -187,7 +188,7 @@ const mapStack = (entity: { stack?: Stack | null }) => {
 };
 
 export function mapAsset(entity: MaybeDehydrated<MapAsset>, options: AssetMapOptions = {}): AssetResponseDto {
-  const { withStack = false, auth, sharedLibraryAssetIds } = options;
+  const { withStack = false, auth, sharedLibraryAssetIds, reportSharedAssetsAsOwned = false } = options;
   const isShared = sharedLibraryAssetIds?.has(entity.id);
 
   if (isMetadataHidden(auth)) {
@@ -209,7 +210,7 @@ export function mapAsset(entity: MaybeDehydrated<MapAsset>, options: AssetMapOpt
   return {
     id: entity.id,
     createdAt: asDateTimeString(entity.createdAt),
-    ownerId: entity.ownerId,
+    ownerId: reportSharedAssetsAsOwned && isShared && auth ? auth.user.id : entity.ownerId,
     owner: entity.owner && !auth?.sharedLink ? mapUser(entity.owner) : undefined,
     libraryId: entity.libraryId,
     type: entity.type,

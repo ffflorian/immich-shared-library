@@ -241,6 +241,7 @@ Afterwards, every photo belongs only to its owner again. Likes, edits, faces and
 ## Known limitations
 
 - **Official mobile app:** doesn't show the other person's shared photos and has no badge. The delete rules still apply, because the server enforces them.
+- **Imora (third-party iOS app):** only lets a user select and edit their own photos. For requests whose `User-Agent` starts with `Imora`, the server reports Shared Library photos as owned by the viewer (`reportSharedAssetsAsOwned` on `AuthDto`). Stored data, access checks, live updates and all other clients keep the real owner. Imora therefore also offers permanent delete and the locked folder for the other person's photos, and the server refuses both.
 - **Tags and memories** stay per person.
 - **Upstream updates:** each one needs a merge of the new tag plus a check of the ownership checks. New ones upstream may need the scope condition too.
 
