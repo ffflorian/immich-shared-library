@@ -55,6 +55,7 @@ immich-server:
 | `server/Dockerfile` | `BUILD_REPOSITORY` build argument (default `immich-app/immich`), so the fork's image links to the fork's source |
 | `.github/workflows/fork-shared-library.yml` | New, fork-only CI and image build |
 | `server/src/**/shared-library.*` | New: Shared Library service, repository, controller, DTOs and SQL helpers |
+| `server/src/utils/german-districts.ts`, `server/src/repositories/{map,search}.repository.ts` | Photos taken in a German city district get the name of the city instead of a nearer neighbouring town (e.g. Marzahn → Berlin) |
 | `server/src/utils/access.ts`, `server/src/repositories/access.repository.ts` | Shared Library access for viewing, editing, albums and faces |
 | `server/src/repositories/{asset,search,map,trash}.repository.ts`, `server/src/utils/database.ts` | Owner-scoped queries also include the other member's shared assets |
 | `server/src/services/{asset,trash,stack,search,timeline,base}.service.ts` | Trash rules, owner-only changes, owner notifications, `isShared` in responses |
@@ -66,6 +67,16 @@ immich-server:
 | `web/src/lib/components/assets/thumbnail/Thumbnail.svelte`, `web/src/lib/components/asset-viewer/*` | Shared Library badge, "Shared by" info, edit and delete rules in the viewer |
 | `web/src/routes/(user)/{photos,search,map,recently-added,albums}/…` | Selection actions for shared assets; library switcher on the photos page |
 | `i18n/en.json` | New strings (other locales fall back to English) |
+
+## City names in Germany
+
+Immich names a photo's place after the nearest GeoNames point and skips city districts. Berlin has a single point in its centre, so photos from its outskirts were named after towns in Brandenburg.
+
+- The fork also imports German districts, under the name of the city with the same municipality code. Districts without such a city are still skipped.
+- District rows use the negative GeoNames ID in `geodata_places`, so the place search can leave them out. There is no schema change.
+- The stored import date has the suffix `(german-districts)`. It makes the fork import the data once, and makes upstream import its own data again after switching back.
+- Place names are saved with each photo. After the first start with this change, run **Administration → Job Queues → Extract metadata → All** once.
+- The nearest point still decides, not the city border, so photos taken right at the city limits can be wrong.
 
 ## Known flaky upstream tests
 

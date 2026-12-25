@@ -409,14 +409,15 @@ export class SearchRepository {
     return this.db
       .selectFrom('geodata_places')
       .selectAll()
+      .where('id', '>', 0)
       .where(
         () =>
           // kysely doesn't support trigram %>> or <->>> operators
           sql`
-            f_unaccent(name) %>> f_unaccent(${placeName}) or
+            (f_unaccent(name) %>> f_unaccent(${placeName}) or
             f_unaccent("admin2Name") %>> f_unaccent(${placeName}) or
             f_unaccent("admin1Name") %>> f_unaccent(${placeName}) or
-            f_unaccent("alternateNames") %>> f_unaccent(${placeName})
+            f_unaccent("alternateNames") %>> f_unaccent(${placeName}))
           `,
       )
       .orderBy(
