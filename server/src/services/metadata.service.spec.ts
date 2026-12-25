@@ -1454,6 +1454,25 @@ describe(MetadataService.name, () => {
       expect(mocks.person.updateAll).not.toHaveBeenCalled();
     });
 
+    it('should finish the extraction without faces when the region list is not a list', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
+      mocks.person.getDistinctNames.mockResolvedValue([]);
+      const { RegionInfo } = makeFaceTags({ Name: 'Person 1' });
+      mockReadTags({
+        Orientation: ExifOrientation.Rotate90CW,
+        RegionInfo: { ...RegionInfo!, RegionList: 'Person 1' as never },
+      });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.person.refreshFaces).not.toHaveBeenCalled();
+      expect(mocks.asset.upsertJobStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ assetId: asset.id, metadataExtractedAt: expect.any(Date) }),
+      );
+    });
+
     it('should handle string coordinates in face region bounding box calculation by limiting to 16 decimal places', async () => {
       const asset = AssetFactory.create();
       const person = PersonFactory.create();

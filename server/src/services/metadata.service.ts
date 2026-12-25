@@ -817,9 +817,8 @@ export class MetadataService extends BaseService {
   }
 
   private hasTaggedFaces(tags: ImmichTags): tags is ImmichTagsWithFaces {
-    return (
-      tags.RegionInfo !== undefined && tags.RegionInfo.AppliedToDimensions && tags.RegionInfo.RegionList.length > 0
-    );
+    const { AppliedToDimensions, RegionList } = tags.RegionInfo ?? {};
+    return !!AppliedToDimensions && Array.isArray(RegionList) && RegionList.length > 0;
   }
 
   private orientRegionInfo(

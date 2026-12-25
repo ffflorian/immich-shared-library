@@ -64,6 +64,7 @@ Do this once when you install the fork over an existing Immich server, or update
 | `.github/workflows/fork-shared-library.yml` | New, fork-only CI and image build |
 | `server/src/**/shared-library.*` | New: Shared Library service, repository, controller, DTOs and SQL helpers |
 | `server/src/utils/german-districts.ts`, `server/src/repositories/{map,search}.repository.ts` | Photos taken in a German city district get the name of the city instead of a nearer neighbouring town (e.g. Marzahn → Berlin) |
+| `server/src/services/metadata.service.ts` | Metadata extraction skips face regions it can't read instead of failing |
 | `server/src/utils/access.ts`, `server/src/repositories/access.repository.ts` | Shared Library access for viewing, editing, albums and faces |
 | `server/src/repositories/{asset,search,map,trash}.repository.ts`, `server/src/utils/database.ts` | Owner-scoped queries also include the other member's shared assets |
 | `server/src/services/{asset,trash,stack,search,timeline,base}.service.ts` | Trash rules, owner-only changes, owner notifications, `isShared` in responses |
