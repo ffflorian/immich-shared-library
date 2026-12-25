@@ -93,7 +93,7 @@ The fork-specific file name means it never conflicts with upstream files. Every 
 - **Triggers:** push to `shared-library`, pull requests into `shared-library`, and manual runs (`workflow_dispatch`).
 - **Test jobs:**
   - **`server-unit`:** `mise run //server:ci-unit` (format, lint, type check, unit tests)
-  - **`server-medium`:** `mise run ci-medium`, with a GHCR login for the test images
+  - **`server-medium`:** `mise run ci-medium`, with a GHCR login for the test images. The tests run on Postgres 19 like the live server, while upstream uses Postgres 14 (`server/test/medium/globalSetup.ts`)
   - **`web`:** `mise run ci-unit` (format, type check, svelte-check, unit tests) and `mise run lint`
   - **`i18n`:** prettier on `i18n/`; fails if anything changes
   - **`open-api`:** regenerates the spec and the TypeScript SDK; fails if either changes
