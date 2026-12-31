@@ -61,7 +61,6 @@ select
   "asset"."localDateTime",
   "asset"."type",
   "asset"."deletedAt",
-  "asset"."visibility",
   "asset"."duration",
   "asset"."livePhotoVideoId",
   "asset"."stackId",
@@ -70,7 +69,67 @@ select
   "asset"."height",
   "asset"."isEdited",
   case
-    when "asset"."ownerId" = $1 then "asset"."isFavorite"
+    when (
+      "asset"."visibility" = $1
+      and "asset"."ownerId" != $2
+      and exists (
+        select
+          1 as "exists"
+        from
+          "system_metadata"
+        where
+          "system_metadata"."key" = $3
+          and system_metadata.value -> 'userIds' @> jsonb_build_array($4::text, "asset"."ownerId"::text)
+      )
+      and not (
+        "asset"."ownerId" in (
+          select
+            "sharedById"
+          from
+            "partner"
+          where
+            "sharedWithId" = $5
+        )
+        or (
+          "asset"."ownerId" != $6
+          and (
+            "asset"."visibility" != $7
+            and "asset"."status" != $8
+            and exists (
+              select
+                1 as "exists"
+              from
+                "asset_metadata"
+              where
+                "asset_metadata"."assetId" = "asset"."id"
+                and "asset_metadata"."key" = $9
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "system_metadata"
+              where
+                "system_metadata"."key" = $10
+                and system_metadata.value -> 'userIds' @> jsonb_build_array($11::text, "asset"."ownerId"::text)
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "user" as "shared_library_owner"
+              where
+                "shared_library_owner"."id" = "asset"."ownerId"
+                and "shared_library_owner"."deletedAt" is null
+            )
+          )
+        )
+      )
+    ) then 'archive'
+    else "asset"."visibility"
+  end as "visibility",
+  case
+    when "asset"."ownerId" = $12 then "asset"."isFavorite"
     else false
   end as "isFavorite",
   "album_asset"."updateId"
@@ -78,10 +137,10 @@ from
   "album_asset" as "album_asset"
   inner join "asset" on "asset"."id" = "album_asset"."assetId"
 where
-  "album_asset"."updateId" < $2
-  and "album_asset"."updateId" <= $3
-  and "album_asset"."updateId" > $4
-  and "album_asset"."albumId" = $5
+  "album_asset"."updateId" < $13
+  and "album_asset"."updateId" <= $14
+  and "album_asset"."updateId" > $15
+  and "album_asset"."albumId" = $16
 order by
   "album_asset"."updateId" asc
 
@@ -98,7 +157,6 @@ select
   "asset"."localDateTime",
   "asset"."type",
   "asset"."deletedAt",
-  "asset"."visibility",
   "asset"."duration",
   "asset"."livePhotoVideoId",
   "asset"."stackId",
@@ -107,7 +165,67 @@ select
   "asset"."height",
   "asset"."isEdited",
   case
-    when "asset"."ownerId" = $1 then "asset"."isFavorite"
+    when (
+      "asset"."visibility" = $1
+      and "asset"."ownerId" != $2
+      and exists (
+        select
+          1 as "exists"
+        from
+          "system_metadata"
+        where
+          "system_metadata"."key" = $3
+          and system_metadata.value -> 'userIds' @> jsonb_build_array($4::text, "asset"."ownerId"::text)
+      )
+      and not (
+        "asset"."ownerId" in (
+          select
+            "sharedById"
+          from
+            "partner"
+          where
+            "sharedWithId" = $5
+        )
+        or (
+          "asset"."ownerId" != $6
+          and (
+            "asset"."visibility" != $7
+            and "asset"."status" != $8
+            and exists (
+              select
+                1 as "exists"
+              from
+                "asset_metadata"
+              where
+                "asset_metadata"."assetId" = "asset"."id"
+                and "asset_metadata"."key" = $9
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "system_metadata"
+              where
+                "system_metadata"."key" = $10
+                and system_metadata.value -> 'userIds' @> jsonb_build_array($11::text, "asset"."ownerId"::text)
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "user" as "shared_library_owner"
+              where
+                "shared_library_owner"."id" = "asset"."ownerId"
+                and "shared_library_owner"."deletedAt" is null
+            )
+          )
+        )
+      )
+    ) then 'archive'
+    else "asset"."visibility"
+  end as "visibility",
+  case
+    when "asset"."ownerId" = $12 then "asset"."isFavorite"
     else false
   end as "isFavorite",
   "asset"."updateId"
@@ -116,10 +234,10 @@ from
   inner join "album_asset" on "album_asset"."assetId" = "asset"."id"
   inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId"
 where
-  "asset"."updateId" < $2
-  and "asset"."updateId" > $3
-  and "album_asset"."updateId" <= $4
-  and "album_user"."userId" = $5
+  "asset"."updateId" < $13
+  and "asset"."updateId" > $14
+  and "album_asset"."updateId" <= $15
+  and "album_user"."userId" = $16
 order by
   "asset"."updateId" asc
 
@@ -137,7 +255,6 @@ select
   "asset"."localDateTime",
   "asset"."type",
   "asset"."deletedAt",
-  "asset"."visibility",
   "asset"."duration",
   "asset"."livePhotoVideoId",
   "asset"."stackId",
@@ -146,7 +263,67 @@ select
   "asset"."height",
   "asset"."isEdited",
   case
-    when "asset"."ownerId" = $1 then "asset"."isFavorite"
+    when (
+      "asset"."visibility" = $1
+      and "asset"."ownerId" != $2
+      and exists (
+        select
+          1 as "exists"
+        from
+          "system_metadata"
+        where
+          "system_metadata"."key" = $3
+          and system_metadata.value -> 'userIds' @> jsonb_build_array($4::text, "asset"."ownerId"::text)
+      )
+      and not (
+        "asset"."ownerId" in (
+          select
+            "sharedById"
+          from
+            "partner"
+          where
+            "sharedWithId" = $5
+        )
+        or (
+          "asset"."ownerId" != $6
+          and (
+            "asset"."visibility" != $7
+            and "asset"."status" != $8
+            and exists (
+              select
+                1 as "exists"
+              from
+                "asset_metadata"
+              where
+                "asset_metadata"."assetId" = "asset"."id"
+                and "asset_metadata"."key" = $9
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "system_metadata"
+              where
+                "system_metadata"."key" = $10
+                and system_metadata.value -> 'userIds' @> jsonb_build_array($11::text, "asset"."ownerId"::text)
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "user" as "shared_library_owner"
+              where
+                "shared_library_owner"."id" = "asset"."ownerId"
+                and "shared_library_owner"."deletedAt" is null
+            )
+          )
+        )
+      )
+    ) then 'archive'
+    else "asset"."visibility"
+  end as "visibility",
+  case
+    when "asset"."ownerId" = $12 then "asset"."isFavorite"
     else false
   end as "isFavorite"
 from
@@ -154,9 +331,9 @@ from
   inner join "asset" on "asset"."id" = "album_asset"."assetId"
   inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId"
 where
-  "album_asset"."updateId" < $2
-  and "album_asset"."updateId" > $3
-  and "album_user"."userId" = $4
+  "album_asset"."updateId" < $13
+  and "album_asset"."updateId" > $14
+  and "album_user"."userId" = $15
 order by
   "album_asset"."updateId" asc
 

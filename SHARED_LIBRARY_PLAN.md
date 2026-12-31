@@ -246,13 +246,14 @@ The app reads its timeline from a local database that is filled by `/sync/stream
 - The other member is sent as a partner with `inTimeline: true`, without a row in `partner`. A regular partner takes precedence and syncs their whole library.
 - The partner asset, EXIF and stack streams also contain the photos the other member shared.
 - Sharing touches the asset, its EXIF data and its stack, so that they get a new `updateId` and older photos are synced too.
-- Unsharing adds an `asset_audit` row with the **other member** as owner, which deletes the photo from their app only. Photos in a joint album are kept.
+- Unsharing adds an `asset_audit` row with the **other member** as owner, which deletes the photo from their app only.
+- Photos in a joint album that aren't shared are sent with the visibility `archive`. The app shows them in the album, but not in the timeline.
 - Changing the members, turning the feature off or removing a regular partner resets the sync of the affected sessions.
 
 ## Known limitations
 
 - **Official mobile app:** shows the other person's shared photos as photos of a partner, see [Official mobile app](#official-mobile-app). They are view-only there and have no badge or like. The delete rules still apply, because the server enforces them.
-- **Official mobile app and joint albums:** the app puts every photo it knows from a partner into the timeline. Photos the other person added to a joint album therefore show up there too, even if they aren't in the Shared Library. They can stay visible in the app after they are removed from the album, until its sync is reset.
+- **Official mobile app and joint albums:** photos that are only visible through a joint album appear as archived in the app. After they are removed from the album, the app keeps their entry until its sync is reset. It is only shown on the map with archived photos turned on.
 - **Imora (third-party iOS app):** only lets a user select and edit their own photos. For requests whose `User-Agent` starts with `Imora`, the server reports Shared Library photos as owned by the viewer (`reportSharedAssetsAsOwned` on `AuthDto`). Stored data, access checks, live updates and all other clients keep the real owner. Imora therefore also offers permanent delete and the locked folder for the other person's photos, and the server refuses both.
 - **Tags and memories** stay per person.
 - **Upstream updates:** each one needs a merge of the new tag plus a check of the ownership checks. New ones upstream may need the scope condition too.

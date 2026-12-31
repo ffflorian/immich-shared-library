@@ -3,7 +3,7 @@ import { expressionBuilder, sql, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { TransactionHandle, columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { MemoryType } from 'src/enum.js';
+import { AssetVisibility, MemoryType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import type { SyncAck } from 'src/types.js';
 import { areSharedLibraryMembers, isSharedWithViewer } from 'src/utils/shared-library.js';
@@ -58,6 +58,24 @@ const partnersOf = (userId: string) =>
 const isPartnerAsset = (userId: string) => {
   const eb = expressionBuilder<DB, 'asset'>();
   return eb.or([eb('asset.ownerId', 'in', partnersOf(userId)), isSharedWithViewer(userId, eb)]);
+};
+
+const albumAssetVisibility = (userId: string) => {
+  const eb = expressionBuilder<DB, 'asset'>();
+  const isHiddenFromTimeline = eb.and([
+    eb('asset.visibility', '=', AssetVisibility.Timeline),
+    eb('asset.ownerId', '!=', userId),
+    areSharedLibraryMembers(userId, eb.ref('asset.ownerId')),
+    eb.not(isPartnerAsset(userId)),
+  ]);
+
+  return eb
+    .case()
+    .when(isHiddenFromTimeline)
+    .then(sql.lit(AssetVisibility.Archive))
+    .else(eb.ref('asset.visibility'))
+    .end()
+    .as('visibility');
 };
 
 @Injectable()
@@ -220,6 +238,7 @@ class AlbumAssetSync extends BaseSync {
     return this.backfillQuery('album_asset', options)
       .innerJoin('asset', 'asset.id', 'album_asset.assetId')
       .select(columns.syncAlbumAsset)
+      .select(albumAssetVisibility(userId))
       .select((eb) =>
         eb
           .case()
@@ -240,6 +259,7 @@ class AlbumAssetSync extends BaseSync {
     return this.upsertQuery('asset', options)
       .innerJoin('album_asset', 'album_asset.assetId', 'asset.id')
       .select(columns.syncAlbumAsset)
+      .select(albumAssetVisibility(userId))
       .select((eb) =>
         eb
           .case()
@@ -263,6 +283,7 @@ class AlbumAssetSync extends BaseSync {
       .select('album_asset.updateId')
       .innerJoin('asset', 'asset.id', 'album_asset.assetId')
       .select(columns.syncAlbumAsset)
+      .select(albumAssetVisibility(userId))
       .select((eb) =>
         eb
           .case()

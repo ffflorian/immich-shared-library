@@ -491,7 +491,6 @@ export const columns = {
     'asset.localDateTime',
     'asset.type',
     'asset.deletedAt',
-    'asset.visibility',
     'asset.duration',
     'asset.livePhotoVideoId',
     'asset.stackId',
