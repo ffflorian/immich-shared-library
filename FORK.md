@@ -44,17 +44,9 @@ Do this once when you install the fork over an existing Immich server, or update
 1. Start the new image. The first start takes a bit longer, because the server imports the place list again.
 2. Run **Administration → Job Queues → Extract metadata → All**. Place names are saved with each photo, so existing photos keep their old names until then. New uploads get the right name automatically.
 
-## Switching back to upstream
+## Rollback
 
-1. Optional, for a clean state: turn off the Shared Library in Administration → Settings → Shared Library. This removes the other person's photos from albums.
-2. In `docker-compose.yml`, set `immich-server` back to `ghcr.io/immich-app/immich-server:vX.Y.Z` (the same version or later).
-3. Optional: run **Extract metadata → All** to get upstream's place names back.
-4. Optional cleanup:
-   ```sql
-   DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';
-   DELETE FROM system_metadata WHERE key = 'ffflorian.shared-library';
-   DELETE FROM asset_audit USING asset WHERE asset.id = asset_audit."assetId";
-   ```
+See [`ROLLBACK.md`](ROLLBACK.md) for going back to an earlier fork image or to upstream Immich.
 
 ## Changes to upstream files
 
