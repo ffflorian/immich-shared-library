@@ -228,7 +228,7 @@ immich-server:
 
 ## Switching back to upstream
 
-See [`ROLLBACK.md`](ROLLBACK.md#to-upstream-immich).
+See [`ROLLBACK.md`](ROLLBACK.md).
 
 ## Official mobile app
 

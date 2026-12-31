@@ -44,9 +44,9 @@ Do this once when you install the fork over an existing Immich server, or update
 1. Start the new image. The first start takes a bit longer, because the server imports the place list again.
 2. Run **Administration → Job Queues → Extract metadata → All**. Place names are saved with each photo, so existing photos keep their old names until then. New uploads get the right name automatically.
 
-## Rollback
+## Switching back to upstream
 
-See [`ROLLBACK.md`](ROLLBACK.md) for going back to an earlier fork image or to upstream Immich.
+See [`ROLLBACK.md`](ROLLBACK.md).
 
 ## Changes to upstream files
 
