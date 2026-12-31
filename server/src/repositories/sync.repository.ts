@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type Kysely } from 'kysely';
+import { expressionBuilder, sql, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { TransactionHandle, columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MemoryType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import type { SyncAck } from 'src/types.js';
+import { areSharedLibraryMembers, isSharedWithViewer } from 'src/utils/shared-library.js';
 
 export type SyncBackfillOptions = {
   trx: TransactionHandle;
@@ -49,6 +50,14 @@ const dummyQueryOptions = {
   ack: {
     updateId: DummyValue.UUID,
   },
+};
+
+const partnersOf = (userId: string) =>
+  expressionBuilder<DB, never>().selectFrom('partner').select('sharedById').where('sharedWithId', '=', userId);
+
+const isPartnerAsset = (userId: string) => {
+  const eb = expressionBuilder<DB, 'asset'>();
+  return eb.or([eb('asset.ownerId', 'in', partnersOf(userId)), isSharedWithViewer(userId, eb)]);
 };
 
 @Injectable()
@@ -665,6 +674,19 @@ class PartnerSync extends BaseSync {
       .where((eb) => eb.or([eb('sharedById', '=', userId), eb('sharedWithId', '=', userId)]))
       .stream();
   }
+
+  @GenerateSql({ params: [dummyQueryOptions] })
+  getSharedLibraryPartner({ trx, userId }: SyncQueryOptions) {
+    return trx
+      .unwrap()
+      .selectFrom('user')
+      .select('user.id as sharedById')
+      .where('user.id', '!=', userId)
+      .where('user.deletedAt', 'is', null)
+      .where((eb) => areSharedLibraryMembers(userId, eb.ref('user.id')))
+      .where('user.id', 'not in', partnersOf(userId))
+      .executeTakeFirst();
+  }
 }
 
 class PartnerAssetsSync extends BaseSync {
@@ -682,8 +704,15 @@ class PartnerAssetsSync extends BaseSync {
   getDeletes(options: SyncQueryOptions) {
     return this.auditQuery('asset_audit', options)
       .select(['id', 'assetId'])
-      .where('ownerId', 'in', (eb) =>
-        eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
+      .where('ownerId', '!=', options.userId)
+      .where((eb) =>
+        eb.or([
+          eb('ownerId', 'in', partnersOf(options.userId)),
+          areSharedLibraryMembers(options.userId, eb.ref('ownerId')),
+        ]),
+      )
+      .where((eb) =>
+        eb.not(eb.exists(eb.selectFrom('asset').select('asset.id').whereRef('asset.id', '=', 'asset_audit.assetId'))),
       )
       .stream();
   }
@@ -694,9 +723,7 @@ class PartnerAssetsSync extends BaseSync {
       .select(columns.syncPartnerAsset)
       .select(sql.lit(false).as('isFavorite'))
       .select('asset.updateId')
-      .where('ownerId', 'in', (eb) =>
-        eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
-      )
+      .where(isPartnerAsset(options.userId))
       .stream();
   }
 }
@@ -717,14 +744,7 @@ class PartnerAssetExifsSync extends BaseSync {
     return this.upsertQuery('asset_exif', options)
       .select(columns.syncAssetExif)
       .select('asset_exif.updateId')
-      .where('assetId', 'in', (eb) =>
-        eb
-          .selectFrom('asset')
-          .select('id')
-          .where('ownerId', 'in', (eb) =>
-            eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
-          ),
-      )
+      .where('assetId', 'in', (eb) => eb.selectFrom('asset').select('asset.id').where(isPartnerAsset(options.userId)))
       .stream();
   }
 }
@@ -757,8 +777,12 @@ class PartnerStackSync extends BaseSync {
   getDeletes(options: SyncQueryOptions) {
     return this.auditQuery('stack_audit', options)
       .select(['id', 'stackId'])
-      .where('userId', 'in', (eb) =>
-        eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
+      .where('userId', '!=', options.userId)
+      .where((eb) =>
+        eb.or([
+          eb('userId', 'in', partnersOf(options.userId)),
+          areSharedLibraryMembers(options.userId, eb.ref('userId')),
+        ]),
       )
       .stream();
   }
@@ -777,8 +801,15 @@ class PartnerStackSync extends BaseSync {
     return this.upsertQuery('stack', options)
       .select(columns.syncStack)
       .select('updateId')
-      .where('ownerId', 'in', (eb) =>
-        eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
+      .where((eb) =>
+        eb.or([
+          eb('ownerId', 'in', partnersOf(options.userId)),
+          eb(
+            'primaryAssetId',
+            'in',
+            eb.selectFrom('asset').select('asset.id').where(isSharedWithViewer(options.userId)),
+          ),
+        ]),
       )
       .stream();
   }

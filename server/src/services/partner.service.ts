@@ -3,7 +3,7 @@ import { Partner } from 'src/database.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PartnerCreateDto, PartnerResponseDto, PartnerSearchDto, PartnerUpdateDto } from 'src/dtos/partner.dto.js';
 import { mapUser } from 'src/dtos/user.dto.js';
-import { Permission, SharingDirection } from 'src/enum.js';
+import { Permission, SharingDirection, SystemMetadataKey } from 'src/enum.js';
 import { PartnerIds } from 'src/repositories/partner.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -37,6 +37,7 @@ export class PartnerService extends BaseService {
     }
 
     await this.partnerRepository.remove(partnerId);
+    await this.resyncSharedLibraryMember(partnerId);
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.partners()] });
     this.resourceRepository.send({ userIds: [sharedWithId], changed: [Resource.partners(), Resource.mapMarkers()] });
   }
@@ -58,6 +59,13 @@ export class PartnerService extends BaseService {
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.partners()] });
     this.resourceRepository.send({ userIds: [sharedById], changed: [Resource.partners()] });
     return this.mapPartner(entity, SharingDirection.SharedWith);
+  }
+
+  private async resyncSharedLibraryMember({ sharedById, sharedWithId }: PartnerIds) {
+    const members = await this.systemMetadataRepository.get(SystemMetadataKey.SharedLibrary);
+    if (members?.userIds.includes(sharedById) && members.userIds.includes(sharedWithId)) {
+      await this.sessionRepository.requireSyncReset([sharedWithId]);
+    }
   }
 
   private mapPartner(partner: Partner, direction: SharingDirection): PartnerResponseDto {

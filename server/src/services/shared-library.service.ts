@@ -102,6 +102,10 @@ export class SharedLibraryService extends BaseService {
       next.length > 0 ? { userIds: next } : { userIds: [], previousUserIds: previous };
     await this.systemMetadataRepository.set(SystemMetadataKey.SharedLibrary, members);
 
+    if (!isSamePair(current.userIds, next)) {
+      await this.sessionRepository.requireSyncReset([...new Set([...current.userIds, ...next])]);
+    }
+
     if (removedAlbumEntries > 0) {
       await this.albumRepository.updateThumbnails();
     }

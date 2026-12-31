@@ -29,7 +29,7 @@ Everything is designed so that switching back to upstream Immich is always possi
 | Participants | Exactly two users |
 | Setup | Admin picks the two users in Administration → Settings → Shared Library |
 | Which photos | Manual: the owner adds or removes their own photos |
-| Clients | Server + web. The official mobile app is not changed |
+| Clients | Server + web. The official mobile app is not changed, it shows shared photos through the partner sync |
 | Rights of the other person | View, like, star rating, edit (date, location, description, crop/rotate), archive, faces, add to their own albums, move to trash, restore |
 | Owner-only | Add to / remove from the Shared Library, delete permanently, stacks, `AssetCopy`, locked folder |
 | Trash | The other person can only move to the trash. Nothing is deleted immediately. The owner gets a notification. Trashed shared photos appear in both trashes. Only the owner can delete permanently; otherwise the normal trash expiry applies |
@@ -234,13 +234,25 @@ immich-server:
    ```sql
    DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';
    DELETE FROM system_metadata WHERE key = 'ffflorian.shared-library';
+   DELETE FROM asset_audit USING asset WHERE asset.id = asset_audit."assetId";
    ```
 
 Afterwards, every photo belongs only to its owner again. Likes, edits, faces and trash state stay as they are. Without step 1, albums keep the other person's photos.
 
+## Official mobile app
+
+The app reads its timeline from a local database that is filled by `/sync/stream`. The server uses the app's partner support, so the app itself is unchanged:
+
+- The other member is sent as a partner with `inTimeline: true`, without a row in `partner`. A regular partner takes precedence and syncs their whole library.
+- The partner asset, EXIF and stack streams also contain the photos the other member shared.
+- Sharing touches the asset, its EXIF data and its stack, so that they get a new `updateId` and older photos are synced too.
+- Unsharing adds an `asset_audit` row with the **other member** as owner, which deletes the photo from their app only. Photos in a joint album are kept.
+- Changing the members, turning the feature off or removing a regular partner resets the sync of the affected sessions.
+
 ## Known limitations
 
-- **Official mobile app:** doesn't show the other person's shared photos and has no badge. The delete rules still apply, because the server enforces them.
+- **Official mobile app:** shows the other person's shared photos as photos of a partner, see [Official mobile app](#official-mobile-app). They are view-only there and have no badge or like. The delete rules still apply, because the server enforces them.
+- **Official mobile app and joint albums:** the app puts every photo it knows from a partner into the timeline. Photos the other person added to a joint album therefore show up there too, even if they aren't in the Shared Library. They can stay visible in the app after they are removed from the album, until its sync is reset.
 - **Imora (third-party iOS app):** only lets a user select and edit their own photos. For requests whose `User-Agent` starts with `Imora`, the server reports Shared Library photos as owned by the viewer (`reportSharedAssetsAsOwned` on `AuthDto`). Stored data, access checks, live updates and all other clients keep the real owner. Imora therefore also offers permanent delete and the locked folder for the other person's photos, and the server refuses both.
 - **Tags and memories** stay per person.
 - **Upstream updates:** each one needs a merge of the new tag plus a check of the ownership checks. New ones upstream may need the scope condition too.

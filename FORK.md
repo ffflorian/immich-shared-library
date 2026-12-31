@@ -53,6 +53,7 @@ Do this once when you install the fork over an existing Immich server, or update
    ```sql
    DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';
    DELETE FROM system_metadata WHERE key = 'ffflorian.shared-library';
+   DELETE FROM asset_audit USING asset WHERE asset.id = asset_audit."assetId";
    ```
 
 ## Changes to upstream files
@@ -69,6 +70,7 @@ Do this once when you install the fork over an existing Immich server, or update
 | `server/src/repositories/{asset,search,map,trash}.repository.ts`, `server/src/utils/database.ts` | Owner-scoped queries also include the other member's shared assets |
 | `server/src/services/{asset,trash,stack,search,timeline,base}.service.ts` | Trash rules, owner-only changes, owner notifications, `isShared` in responses |
 | `server/src/dtos/{asset-response,time-bucket}.dto.ts` | Optional `isShared` field and `library` timeline filter |
+| `server/src/repositories/{sync,session}.repository.ts`, `server/src/services/{sync,partner}.service.ts` | The other member's shared photos are synced to the official mobile app as partner photos |
 | `server/src/enum.ts`, `server/src/types.ts`, `server/src/constants.ts` | System metadata key `ffflorian.shared-library` and the API tag |
 | `web/src/lib/managers/shared-library-manager.svelte.ts` | New: Shared Library status and permission rules for the web |
 | `web/src/routes/admin/system-settings/SharedLibrarySettings.svelte` | New: admin section to pick the two members or turn it off |
