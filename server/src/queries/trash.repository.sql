@@ -29,7 +29,7 @@ where
             "system_metadata"
           where
             "system_metadata"."key" = $8
-            and system_metadata.value -> 'userIds' @> jsonb_build_array($9::text, asset."ownerId"::text)
+            and system_metadata.value -> 'userIds' @> jsonb_build_array($9::text, "asset"."ownerId"::text)
         )
         and exists (
           select

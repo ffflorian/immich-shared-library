@@ -29,6 +29,7 @@ type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash'> & {
 };
 
 const COMPLETE_ID = 'complete';
+const SHARED_LIBRARY_PARTNER_SYNC_ID = '00000000-0000-7000-8000-000000000000';
 const MAX_DAYS = 30;
 const MAX_DURATION = Duration.fromObject({ days: MAX_DAYS });
 
@@ -316,6 +317,17 @@ export class SyncService extends BaseService {
     }
 
     const upsertType = SyncEntityType.PartnerV1;
+    if (!checkpointMap[upsertType]) {
+      const sharedLibraryPartner = await this.syncRepository.partner.getSharedLibraryPartner(options);
+      if (sharedLibraryPartner) {
+        await send(response, {
+          type: upsertType,
+          ids: [SHARED_LIBRARY_PARTNER_SYNC_ID],
+          data: { ...sharedLibraryPartner, sharedWithId: options.userId, inTimeline: true },
+        });
+      }
+    }
+
     const upserts = this.syncRepository.partner.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
       await send(response, { type: upsertType, ids: [updateId], data });

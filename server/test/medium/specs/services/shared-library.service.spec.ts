@@ -20,6 +20,7 @@ import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
+import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedLibraryRepository } from 'src/repositories/shared-library.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { TrashRepository } from 'src/repositories/trash.repository.js';
@@ -46,6 +47,7 @@ const real = [
   PartnerRepository,
   PersonRepository,
   SearchRepository,
+  SessionRepository,
   SharedLibraryRepository,
   SystemMetadataRepository,
   TrashRepository,

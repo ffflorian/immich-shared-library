@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { ExpressionBuilder, Kysely, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AlbumUserRole, AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { anyUuid, asUuid } from 'src/utils/database.js';
-import { SHARED_LIBRARY_ASSET_KEY, isVisibleInSharedLibrary } from 'src/utils/shared-library.js';
+import {
+  SHARED_LIBRARY_ASSET_KEY,
+  areSharedLibraryMembers,
+  isVisibleInSharedLibrary,
+} from 'src/utils/shared-library.js';
 
 export type SharedLibraryAssetOwner = { id: string; ownerId: string };
 
@@ -71,11 +75,19 @@ export class SharedLibraryRepository {
       return;
     }
 
-    await this.db
-      .insertInto('asset_metadata')
-      .values(assetIds.map((assetId) => ({ assetId, key: SHARED_LIBRARY_ASSET_KEY, value: {} })))
-      .onConflict((oc) => oc.columns(['assetId', 'key']).doNothing())
-      .execute();
+    await this.db.transaction().execute(async (tx) => {
+      const shared = await tx
+        .insertInto('asset_metadata')
+        .values(assetIds.map((assetId) => ({ assetId, key: SHARED_LIBRARY_ASSET_KEY, value: {} })))
+        .onConflict((oc) => oc.columns(['assetId', 'key']).doNothing())
+        .returning('assetId')
+        .execute();
+
+      await this.resyncAssets(
+        tx,
+        shared.map(({ assetId }) => assetId),
+      );
+    });
   }
 
   @GenerateSql({ params: [[DummyValue.UUID]] })
@@ -84,11 +96,19 @@ export class SharedLibraryRepository {
       return;
     }
 
-    await this.db
-      .deleteFrom('asset_metadata')
-      .where('asset_metadata.assetId', '=', anyUuid(assetIds))
-      .where('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY)
-      .execute();
+    await this.db.transaction().execute(async (tx) => {
+      const unshared = await tx
+        .deleteFrom('asset_metadata')
+        .where('asset_metadata.assetId', '=', anyUuid(assetIds))
+        .where('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY)
+        .returning('assetId')
+        .execute();
+
+      await this.syncDeletesToOtherMember(
+        tx,
+        unshared.map(({ assetId }) => assetId),
+      );
+    });
   }
 
   @GenerateSql()
@@ -227,6 +247,64 @@ export class SharedLibraryRepository {
       .selectFrom('asset')
       .select(['asset.id', 'asset.ownerId'])
       .where('asset.id', '=', anyUuid(assetIds))
+      .execute();
+  }
+
+  private async resyncAssets(tx: Transaction<DB>, assetIds: string[]) {
+    if (assetIds.length === 0) {
+      return;
+    }
+
+    const updatedAt = new Date();
+    await tx.updateTable('asset').set({ updatedAt }).where('id', '=', anyUuid(assetIds)).execute();
+    await tx.updateTable('asset_exif').set({ updatedAt }).where('assetId', '=', anyUuid(assetIds)).execute();
+    await tx.updateTable('stack').set({ updatedAt }).where('primaryAssetId', '=', anyUuid(assetIds)).execute();
+  }
+
+  private async syncDeletesToOtherMember(tx: Transaction<DB>, assetIds: string[]) {
+    if (assetIds.length === 0) {
+      return;
+    }
+
+    await tx
+      .insertInto('asset_audit')
+      .columns(['assetId', 'ownerId'])
+      .expression((eb) =>
+        eb
+          .selectFrom('asset')
+          .innerJoin('user as member', (join) => join.onRef('member.id', '!=', 'asset.ownerId'))
+          .select(['asset.id as assetId', 'member.id as ownerId'])
+          .where('asset.id', '=', anyUuid(assetIds))
+          .where((eb) => areSharedLibraryMembers(eb.ref('member.id'), eb.ref('asset.ownerId')))
+          .where((eb) =>
+            eb.not(
+              eb.exists(
+                eb
+                  .selectFrom('partner')
+                  .select(sql.lit(1).as('exists'))
+                  .whereRef('partner.sharedById', '=', 'asset.ownerId')
+                  .whereRef('partner.sharedWithId', '=', 'member.id'),
+              ),
+            ),
+          )
+          .where((eb) =>
+            eb.or([
+              eb('asset.visibility', '=', AssetVisibility.Locked),
+              eb.not(
+                eb.exists(
+                  eb
+                    .selectFrom('album_asset')
+                    .innerJoin('album_user as owner_membership', 'owner_membership.albumId', 'album_asset.albumId')
+                    .innerJoin('album_user as member_membership', 'member_membership.albumId', 'album_asset.albumId')
+                    .select(sql.lit(1).as('exists'))
+                    .whereRef('album_asset.assetId', '=', 'asset.id')
+                    .whereRef('owner_membership.userId', '=', 'asset.ownerId')
+                    .whereRef('member_membership.userId', '=', 'member.id'),
+                ),
+              ),
+            ]),
+          ),
+      )
       .execute();
   }
 }

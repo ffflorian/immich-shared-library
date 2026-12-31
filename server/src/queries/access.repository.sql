@@ -366,7 +366,7 @@ where
           "system_metadata"
         where
           "system_metadata"."key" = $6
-          and system_metadata.value -> 'userIds' @> jsonb_build_array($7::text, asset."ownerId"::text)
+          and system_metadata.value -> 'userIds' @> jsonb_build_array($7::text, "asset"."ownerId"::text)
       )
       and exists (
         select
@@ -410,7 +410,7 @@ where
           "system_metadata"
         where
           "system_metadata"."key" = $6
-          and system_metadata.value -> 'userIds' @> jsonb_build_array($7::text, asset."ownerId"::text)
+          and system_metadata.value -> 'userIds' @> jsonb_build_array($7::text, "asset"."ownerId"::text)
       )
       and exists (
         select

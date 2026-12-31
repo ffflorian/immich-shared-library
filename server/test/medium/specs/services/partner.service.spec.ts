@@ -4,6 +4,8 @@ import { AccessRepository } from 'src/repositories/access.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
+import { SessionRepository } from 'src/repositories/session.repository.js';
+import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { PartnerService } from 'src/services/partner.service.js';
@@ -17,7 +19,7 @@ let defaultDatabase: Kysely<DB>;
 const setup = (db?: Kysely<DB>) => {
   return newMediumService(PartnerService, {
     database: db || defaultDatabase,
-    real: [AccessRepository, PartnerRepository, UserRepository],
+    real: [AccessRepository, PartnerRepository, SessionRepository, SystemMetadataRepository, UserRepository],
     mock: [LoggingRepository, ResourceRepository],
   });
 };

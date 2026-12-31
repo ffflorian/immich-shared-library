@@ -31,17 +31,25 @@ where
   )
 
 -- SharedLibraryRepository.share
+begin
 insert into
   "asset_metadata" ("assetId", "key", "value")
 values
   ($1, $2, $3)
 on conflict ("assetId", "key") do nothing
+returning
+  "assetId"
+rollback
 
 -- SharedLibraryRepository.unshare
+begin
 delete from "asset_metadata"
 where
   "asset_metadata"."assetId" = any ($1::uuid[])
   and "asset_metadata"."key" = $2
+returning
+  "assetId"
+commit
 
 -- SharedLibraryRepository.unshareAll
 delete from "asset_metadata"
@@ -110,7 +118,7 @@ where
         "system_metadata"
       where
         "system_metadata"."key" = $5
-        and system_metadata.value -> 'userIds' @> jsonb_build_array($6::text, asset."ownerId"::text)
+        and system_metadata.value -> 'userIds' @> jsonb_build_array($6::text, "asset"."ownerId"::text)
     )
     and exists (
       select

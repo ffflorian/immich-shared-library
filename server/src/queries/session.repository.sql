@@ -88,6 +88,13 @@ set
 where
   "userId" = $2
 
+-- SessionRepository.requireSyncReset
+update "session"
+set
+  "isPendingSyncReset" = $1
+where
+  "userId" = any ($2::uuid[])
+
 -- SessionRepository.resetSyncProgress
 begin
 update "session"

@@ -851,6 +851,32 @@ where
 order by
   "partner"."updateId" asc
 
+-- SyncRepository.partner.getSharedLibraryPartner
+select
+  "user"."id" as "sharedById"
+from
+  "user"
+where
+  "user"."id" != $1
+  and "user"."deletedAt" is null
+  and exists (
+    select
+      1 as "exists"
+    from
+      "system_metadata"
+    where
+      "system_metadata"."key" = $2
+      and system_metadata.value -> 'userIds' @> jsonb_build_array($3::text, "user"."id"::text)
+  )
+  and "user"."id" not in (
+    select
+      "sharedById"
+    from
+      "partner"
+    where
+      "sharedWithId" = $4
+  )
+
 -- SyncRepository.partnerAsset.getBackfill
 select
   "asset"."id",
@@ -893,13 +919,33 @@ from
 where
   "asset_audit"."id" < $1
   and "asset_audit"."id" > $2
-  and "ownerId" in (
+  and "ownerId" != $3
+  and (
+    "ownerId" in (
+      select
+        "sharedById"
+      from
+        "partner"
+      where
+        "sharedWithId" = $4
+    )
+    or exists (
+      select
+        1 as "exists"
+      from
+        "system_metadata"
+      where
+        "system_metadata"."key" = $5
+        and system_metadata.value -> 'userIds' @> jsonb_build_array($6::text, "ownerId"::text)
+    )
+  )
+  and not exists (
     select
-      "sharedById"
+      "asset"."id"
     from
-      "partner"
+      "asset"
     where
-      "sharedWithId" = $3
+      "asset"."id" = "asset_audit"."assetId"
   )
 order by
   "asset_audit"."id" asc
@@ -932,13 +978,49 @@ from
 where
   "asset"."updateId" < $1
   and "asset"."updateId" > $2
-  and "ownerId" in (
-    select
-      "sharedById"
-    from
-      "partner"
-    where
-      "sharedWithId" = $3
+  and (
+    "asset"."ownerId" in (
+      select
+        "sharedById"
+      from
+        "partner"
+      where
+        "sharedWithId" = $3
+    )
+    or (
+      "asset"."ownerId" != $4
+      and (
+        "asset"."visibility" != $5
+        and "asset"."status" != $6
+        and exists (
+          select
+            1 as "exists"
+          from
+            "asset_metadata"
+          where
+            "asset_metadata"."assetId" = "asset"."id"
+            and "asset_metadata"."key" = $7
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "system_metadata"
+          where
+            "system_metadata"."key" = $8
+            and system_metadata.value -> 'userIds' @> jsonb_build_array($9::text, "asset"."ownerId"::text)
+        )
+        and exists (
+          select
+            1 as "exists"
+          from
+            "user" as "shared_library_owner"
+          where
+            "shared_library_owner"."id" = "asset"."ownerId"
+            and "shared_library_owner"."deletedAt" is null
+        )
+      )
+    )
   )
 order by
   "asset"."updateId" asc
@@ -1017,17 +1099,53 @@ where
   and "asset_exif"."updateId" > $2
   and "assetId" in (
     select
-      "id"
+      "asset"."id"
     from
       "asset"
     where
-      "ownerId" in (
-        select
-          "sharedById"
-        from
-          "partner"
-        where
-          "sharedWithId" = $3
+      (
+        "asset"."ownerId" in (
+          select
+            "sharedById"
+          from
+            "partner"
+          where
+            "sharedWithId" = $3
+        )
+        or (
+          "asset"."ownerId" != $4
+          and (
+            "asset"."visibility" != $5
+            and "asset"."status" != $6
+            and exists (
+              select
+                1 as "exists"
+              from
+                "asset_metadata"
+              where
+                "asset_metadata"."assetId" = "asset"."id"
+                and "asset_metadata"."key" = $7
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "system_metadata"
+              where
+                "system_metadata"."key" = $8
+                and system_metadata.value -> 'userIds' @> jsonb_build_array($9::text, "asset"."ownerId"::text)
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "user" as "shared_library_owner"
+              where
+                "shared_library_owner"."id" = "asset"."ownerId"
+                and "shared_library_owner"."deletedAt" is null
+            )
+          )
+        )
       )
   )
 order by
@@ -1042,13 +1160,25 @@ from
 where
   "stack_audit"."id" < $1
   and "stack_audit"."id" > $2
-  and "userId" in (
-    select
-      "sharedById"
-    from
-      "partner"
-    where
-      "sharedWithId" = $3
+  and "userId" != $3
+  and (
+    "userId" in (
+      select
+        "sharedById"
+      from
+        "partner"
+      where
+        "sharedWithId" = $4
+    )
+    or exists (
+      select
+        1 as "exists"
+      from
+        "system_metadata"
+      where
+        "system_metadata"."key" = $5
+        and system_metadata.value -> 'userIds' @> jsonb_build_array($6::text, "userId"::text)
+    )
   )
 order by
   "stack_audit"."id" asc
@@ -1084,13 +1214,56 @@ from
 where
   "stack"."updateId" < $1
   and "stack"."updateId" > $2
-  and "ownerId" in (
-    select
-      "sharedById"
-    from
-      "partner"
-    where
-      "sharedWithId" = $3
+  and (
+    "ownerId" in (
+      select
+        "sharedById"
+      from
+        "partner"
+      where
+        "sharedWithId" = $3
+    )
+    or "primaryAssetId" in (
+      select
+        "asset"."id"
+      from
+        "asset"
+      where
+        (
+          "asset"."ownerId" != $4
+          and (
+            "asset"."visibility" != $5
+            and "asset"."status" != $6
+            and exists (
+              select
+                1 as "exists"
+              from
+                "asset_metadata"
+              where
+                "asset_metadata"."assetId" = "asset"."id"
+                and "asset_metadata"."key" = $7
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "system_metadata"
+              where
+                "system_metadata"."key" = $8
+                and system_metadata.value -> 'userIds' @> jsonb_build_array($9::text, "asset"."ownerId"::text)
+            )
+            and exists (
+              select
+                1 as "exists"
+              from
+                "user" as "shared_library_owner"
+              where
+                "shared_library_owner"."id" = "asset"."ownerId"
+                and "shared_library_owner"."deletedAt" is null
+            )
+          )
+        )
+    )
   )
 order by
   "stack"."updateId" asc

@@ -156,6 +156,10 @@ describe(SharedLibraryService.name, () => {
   });
 
   describe('updateAdmin', () => {
+    beforeEach(() => {
+      mocks.session.requireSyncReset.mockResolvedValue();
+    });
+
     it('should reject unknown users', async () => {
       mocks.user.get.mockResolvedValue(void 0);
 
@@ -189,6 +193,7 @@ describe(SharedLibraryService.name, () => {
         userIds: [],
         previousUserIds: [owner.id, partner.id],
       });
+      expect(mocks.session.requireSyncReset).toHaveBeenCalledWith([owner.id, partner.id]);
     });
 
     it('should restore the shared assets when the same pair is turned on again', async () => {

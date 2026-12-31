@@ -7,7 +7,7 @@ import { columns, type TransactionHandle } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { DB } from 'src/schema/index.js';
 import { SessionTable } from 'src/schema/tables/session.table.js';
-import { asUuid } from 'src/utils/database.js';
+import { anyUuid, asUuid } from 'src/utils/database.js';
 
 @Injectable()
 export class SessionRepository {
@@ -134,6 +134,19 @@ export class SessionRepository {
   @GenerateSql({ params: [DummyValue.UUID] })
   async lockAll(userId: string) {
     await this.db.updateTable('session').set({ pinExpiresAt: null }).where('userId', '=', userId).execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async requireSyncReset(userIds: string[]) {
+    if (userIds.length === 0) {
+      return;
+    }
+
+    await this.db
+      .updateTable('session')
+      .set({ isPendingSyncReset: true })
+      .where('userId', '=', anyUuid(userIds))
+      .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })

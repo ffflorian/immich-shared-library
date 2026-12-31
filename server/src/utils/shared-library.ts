@@ -36,16 +36,21 @@ export const isInSharedLibrary = (eb: AssetExpressionBuilder = assetBuilder()): 
       .where('asset_metadata.key', '=', SHARED_LIBRARY_ASSET_KEY),
   );
 
-const areSharedLibraryMembers = (eb: AssetExpressionBuilder, viewerId: string): Expression<SqlBool> =>
-  eb.exists(
+export const areSharedLibraryMembers = (
+  userId: string | Expression<string>,
+  otherUserId: Expression<string>,
+): Expression<SqlBool> => {
+  const eb = expressionBuilder<DB, never>();
+  return eb.exists(
     eb
       .selectFrom('system_metadata')
       .select(sql.lit(1).as('exists'))
       .where('system_metadata.key', '=', SystemMetadataKey.SharedLibrary)
       .where(
-        sql<boolean>`system_metadata.value -> 'userIds' @> jsonb_build_array(${viewerId}::text, asset."ownerId"::text)`,
+        sql<boolean>`system_metadata.value -> 'userIds' @> jsonb_build_array(${userId}::text, ${otherUserId}::text)`,
       ),
   );
+};
 
 const isOwnerActive = (eb: AssetExpressionBuilder) =>
   eb.exists(
@@ -64,7 +69,7 @@ export const isVisibleInSharedLibrary = (
     eb('asset.visibility', '!=', AssetVisibility.Locked),
     eb('asset.status', '!=', AssetStatus.Deleted),
     isInSharedLibrary(eb),
-    areSharedLibraryMembers(eb, viewerId),
+    areSharedLibraryMembers(viewerId, eb.ref('asset.ownerId')),
     isOwnerActive(eb),
   ]);
 
