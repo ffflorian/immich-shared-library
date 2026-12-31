@@ -20,6 +20,7 @@ const PARTNER_TYPES = [
   SyncRequestType.StacksV1,
   SyncRequestType.PartnerAssetsV2,
   SyncRequestType.PartnerStacksV1,
+  SyncRequestType.AlbumAssetsV2,
   SyncRequestType.PartnerAssetExifsV1,
 ];
 
@@ -40,7 +41,7 @@ const setup = async () => {
     const response = await ctx.syncStream(as, PARTNER_TYPES);
     await ctx.syncAckAll(as, response);
     return response
-      .filter(({ type }) => type !== SyncEntityType.SyncCompleteV1)
+      .filter(({ type }) => type !== SyncEntityType.SyncCompleteV1 && type !== SyncEntityType.SyncAckV1)
       .map(({ type, data }) => ({ type, data: data as Record<string, unknown> }));
   };
 
@@ -120,7 +121,9 @@ describe('Shared Library sync', () => {
 
     await sharedLibrary.unshare([shared.id]);
     await expect(sync()).resolves.toEqual([{ type: SyncEntityType.AssetDeleteV1, data: { assetId: shared.id } }]);
-    await expect(sync(ownerAuth)).resolves.toEqual([]);
+    await expect(sync(ownerAuth)).resolves.toEqual([
+      { type: SyncEntityType.AssetV2, data: expect.objectContaining({ id: shared.id }) },
+    ]);
 
     await sharedLibrary.share([shared.id]);
     await expect(sync()).resolves.toEqual(upserted(shared));
@@ -139,19 +142,48 @@ describe('Shared Library sync', () => {
     await sync(ownerAuth);
 
     await sharedLibrary.unshare([shared.id]);
-    await expect(sync(ownerAuth)).resolves.toEqual([]);
+    await expect(sync(ownerAuth)).resolves.toEqual([
+      { type: SyncEntityType.AssetV2, data: expect.objectContaining({ id: shared.id }) },
+    ]);
   });
 
-  it('should keep an unshared photo that is still in a joint album', async () => {
+  it('should hide an unshared photo in a joint album from the timeline until it is shared again', async () => {
     const { ctx, viewer, owner, newPhoto, sync, sharedLibrary } = await setup();
     const shared = await newPhoto();
     await sharedLibrary.share([shared.id]);
     const { album } = await ctx.newAlbum({ ownerId: owner.id }, [shared.id]);
     await ctx.newAlbumUser({ albumId: album.id, userId: viewer.id, role: AlbumUserRole.Editor });
-    await sync();
+    await expect(sync()).resolves.toContainEqual({
+      type: SyncEntityType.AlbumAssetCreateV2,
+      data: expect.objectContaining({ id: shared.id, visibility: AssetVisibility.Timeline }),
+    });
 
     await sharedLibrary.unshare([shared.id]);
-    await expect(sync()).resolves.toEqual([]);
+    await expect(sync()).resolves.toEqual([
+      {
+        type: SyncEntityType.AlbumAssetUpdateV2,
+        data: expect.objectContaining({ id: shared.id, visibility: AssetVisibility.Archive }),
+      },
+    ]);
+
+    await sharedLibrary.share([shared.id]);
+    const reshared = await sync();
+    expect(reshared.map(({ data }) => data.visibility).filter(Boolean)).toEqual([
+      AssetVisibility.Timeline,
+      AssetVisibility.Timeline,
+    ]);
+  });
+
+  it('should hide joint album photos that were never shared from the timeline', async () => {
+    const { ctx, viewer, owner, newPhoto, sync } = await setup();
+    const photo = await newPhoto();
+    const { album } = await ctx.newAlbum({ ownerId: owner.id }, [photo.id]);
+    await ctx.newAlbumUser({ albumId: album.id, userId: viewer.id, role: AlbumUserRole.Editor });
+
+    await expect(sync()).resolves.toContainEqual({
+      type: SyncEntityType.AlbumAssetCreateV2,
+      data: expect.objectContaining({ id: photo.id, visibility: AssetVisibility.Archive }),
+    });
   });
 
   it('should sync stacks of shared photos', async () => {

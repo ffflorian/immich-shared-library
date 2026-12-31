@@ -104,10 +104,9 @@ export class SharedLibraryRepository {
         .returning('assetId')
         .execute();
 
-      await this.syncDeletesToOtherMember(
-        tx,
-        unshared.map(({ assetId }) => assetId),
-      );
+      const unsharedIds = unshared.map(({ assetId }) => assetId);
+      await this.syncDeletesToOtherMember(tx, unsharedIds);
+      await this.resyncAssets(tx, unsharedIds);
     });
   }
 
