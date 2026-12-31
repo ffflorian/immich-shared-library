@@ -244,6 +244,7 @@ The app reads its timeline from a local database that is filled by `/sync/stream
 ## Known limitations
 
 - **Official mobile app:** shows the other person's shared photos as photos of a partner, see [Official mobile app](#official-mobile-app). They are view-only there and have no badge or like. The delete rules still apply, because the server enforces them.
+- **Official mobile app, "Show in timeline":** the switch on the other person's page fails with an error, because the server has no partner row to update. To see only your own photos, use Search → Recently taken.
 - **Official mobile app and joint albums:** photos that are only visible through a joint album appear as archived in the app. After they are removed from the album, the app keeps their entry until its sync is reset. It is only shown on the map with archived photos turned on.
 - **Imora (third-party iOS app):** only lets a user select and edit their own photos. For requests whose `User-Agent` starts with `Imora`, the server reports Shared Library photos as owned by the viewer (`reportSharedAssetsAsOwned` on `AuthDto`). Stored data, access checks, live updates and all other clients keep the real owner. Imora therefore also offers permanent delete and the locked folder for the other person's photos, and the server refuses both.
 - **Tags and memories** stay per person.
