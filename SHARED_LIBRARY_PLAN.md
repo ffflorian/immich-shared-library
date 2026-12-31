@@ -228,16 +228,7 @@ immich-server:
 
 ## Switching back to upstream
 
-1. Optional, for a clean state: turn off Shared Library in the admin settings. This removes the other person's photos from albums.
-2. In `docker-compose.yml`, set `immich-server` back to `ghcr.io/immich-app/immich-server:v4.0.1` or any later version.
-3. Optional cleanup:
-   ```sql
-   DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';
-   DELETE FROM system_metadata WHERE key = 'ffflorian.shared-library';
-   DELETE FROM asset_audit USING asset WHERE asset.id = asset_audit."assetId";
-   ```
-
-Afterwards, every photo belongs only to its owner again. Likes, edits, faces and trash state stay as they are. Without step 1, albums keep the other person's photos.
+See [`ROLLBACK.md`](ROLLBACK.md).
 
 ## Official mobile app
 

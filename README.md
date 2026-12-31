@@ -55,7 +55,7 @@
 >
 > **After installing the fork over an existing immich server**, run **Administration → Job Queues → Extract metadata → All** once. Existing photos keep their old place names until then (see [FORK.md](FORK.md#after-installing)).
 >
-> The database stays compatible with upstream: the fork adds no migrations and no schema changes. You can switch back to the official image at any time (see [FORK.md](FORK.md#switching-back-to-upstream)).
+> The database stays compatible with upstream: the fork adds no migrations and no schema changes. You can switch back to the official image at any time (see [ROLLBACK.md](ROLLBACK.md)).
 >
 > Please don't report problems with this fork to the immich team.
 

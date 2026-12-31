@@ -46,15 +46,7 @@ Do this once when you install the fork over an existing Immich server, or update
 
 ## Switching back to upstream
 
-1. Optional, for a clean state: turn off the Shared Library in Administration → Settings → Shared Library. This removes the other person's photos from albums.
-2. In `docker-compose.yml`, set `immich-server` back to `ghcr.io/immich-app/immich-server:vX.Y.Z` (the same version or later).
-3. Optional: run **Extract metadata → All** to get upstream's place names back.
-4. Optional cleanup:
-   ```sql
-   DELETE FROM asset_metadata  WHERE key = 'ffflorian.shared-library';
-   DELETE FROM system_metadata WHERE key = 'ffflorian.shared-library';
-   DELETE FROM asset_audit USING asset WHERE asset.id = asset_audit."assetId";
-   ```
+See [`ROLLBACK.md`](ROLLBACK.md).
 
 ## Changes to upstream files
 
